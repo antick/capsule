@@ -131,6 +131,9 @@ public func mapGrokCredits(
 public struct GrokAuth: Sendable, Equatable {
   public let token: String
   public let userId: String?
+  /// The file says this token has lapsed. Only the Grok CLI renews it, the
+  /// next time it runs; until then xAI would only refuse it.
+  public var expired: Bool = false
 }
 
 private struct GrokCandidate {
@@ -208,7 +211,7 @@ public func grokAuthFromFile(_ raw: String, now: Date = Date()) -> GrokAuth? {
   collect(parsed, into: &found, now: now)
   guard let preferred = found.first(where: { !$0.expired }) ?? found.first
   else { return nil }
-  return GrokAuth(token: preferred.token, userId: preferred.userId)
+  return GrokAuth(token: preferred.token, userId: preferred.userId, expired: preferred.expired)
 }
 
 public func grokTokenFromFile(_ raw: String, now: Date = Date()) -> String? {

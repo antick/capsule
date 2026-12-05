@@ -2039,6 +2039,46 @@
             "iconId" : "grok",
             "primaryPercent" : null,
             "providerId" : "grok",
+            "status" : "error"
+          }
+        },
+        "requests" : [
+
+        ]
+      },
+      "input" : {
+        "commands" : [
+
+        ],
+        "env" : {
+
+        },
+        "files" : {
+          "/home/.grok/auth.json" : "{\"k\":{\"key\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.sigold\",\"expires_at\":\"2026-08-27T05:22:00Z\"}}"
+        },
+        "home" : "/home",
+        "provider" : "grok",
+        "responses" : [
+
+        ],
+        "secrets" : {
+
+        }
+      },
+      "name" : "grok: a lapsed sign-in is not sent and is not a sign-out"
+    },
+    {
+      "expected" : {
+        "outcome" : {
+          "snapshot" : {
+            "buckets" : [
+
+            ],
+            "displayName" : "Grok",
+            "fetchedAt" : "2026-08-27T11:22:00.000Z",
+            "iconId" : "grok",
+            "primaryPercent" : null,
+            "providerId" : "grok",
             "status" : "unauthenticated"
           }
         },

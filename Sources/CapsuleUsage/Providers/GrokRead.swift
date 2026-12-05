@@ -10,6 +10,10 @@ public struct GrokUsageProvider: UsageProvider {
     guard let raw = await host.readFile(path), let auth = grokAuthFromFile(raw, now: now) else {
       return unauthenticatedSnapshot(id, fetchedAt: now)
     }
+    // The CLI's sign-in lasts hours and renews only while the CLI runs. A
+    // lapsed one is not a sign-out: keep the last numbers, dated, and wait
+    // for the CLI to renew it rather than send a token xAI will refuse.
+    if auth.expired { return expiredSnapshot(id, fetchedAt: now) }
     var headers = usageHeaders([
       "Authorization": "Bearer \(auth.token)",
       "X-XAI-Token-Auth": UsageEndpoints.Grok.tokenAuthValue,
@@ -23,4 +27,13 @@ public struct GrokUsageProvider: UsageProvider {
     guard response.ok else { throw UsageReadError.http(id, response.status) }
     return mapGrokCredits(try decode(GrokBillingPayload.self, response, id), fetchedAt: now)
   }
+}
+
+/// No reading this time. The poller keeps the previous numbers and marks them
+/// stale, so the meter does not drop to "not signed in" between CLI runs.
+private func expiredSnapshot(_ id: ProviderId, fetchedAt: Date) -> UsageSnapshot {
+  UsageSnapshot(
+    providerId: id, displayName: ProviderLabels.label(id), iconId: id,
+    primaryPercent: nil, buckets: [], status: .error, fetchedAt: isoString(fetchedAt)
+  )
 }

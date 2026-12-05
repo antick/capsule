@@ -9,6 +9,10 @@ All notable changes to Capsule are documented in this file.
 - A static landing page, retained in `apps/landing` with build and security checks.
 - A security policy with private vulnerability reporting, and a Security workflow that lints every workflow with zizmor and scans the whole git history for secrets with gitleaks.
 
+### Fixed
+
+- The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs, so a lapsed token is no longer sent to xAI; the meter keeps the last reading, dated, until the CLI renews it.
+
 ### Changed
 
 - Update the landing page to Astro 7.4.8 to fix dynamic tag attribute injection and image endpoint path checks. Preserve the seven-day release minimum and static site security policies.
