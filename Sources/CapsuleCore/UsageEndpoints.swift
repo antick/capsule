@@ -38,17 +38,16 @@ public enum UsageEndpoints {
     public static let homeFolder = ".grok"
     public static let authPath = [homeFolder, "auth.json"]
     public static let homeEnv = "GROK_HOME"
-    /// Where the CLI may be installed: its own folder first (moved by
-    /// `GROK_HOME`), then the usual package-manager folders.
+    /// The CLI inside its own folder (moved by `GROK_HOME`). Only this copy
+    /// is run: a `grok` elsewhere on the Mac may be another program, such as
+    /// Homebrew's unrelated regex tool.
     public static let binaryInHome = ["bin", "grok"]
-    public static let binaryPaths = ["/opt/homebrew/bin/grok", "/usr/local/bin/grok"]
-    /// A short, documented CLI command. Running it makes the CLI renew its own
-    /// lapsed sign-in, with its own client and file locks.
+    /// The CLI's command for listing its models. Running it makes the CLI
+    /// renew its own lapsed sign-in, with its own client and file locks. That
+    /// renewal is observed CLI behaviour, not a documented promise; if it
+    /// stops, the meter falls back to its last reading.
     public static let renewArguments = ["models"]
     public static let renewTimeoutSeconds = 30.0
-    /// How long to wait before asking the CLI again about the same lapsed
-    /// token, when it could not renew it.
-    public static let renewRetrySeconds = 1800.0
   }
 
   public enum Cursor {

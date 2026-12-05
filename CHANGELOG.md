@@ -11,7 +11,8 @@ All notable changes to Capsule are documented in this file.
 
 ### Fixed
 
-- The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs. Capsule now never sends a lapsed token: it runs the CLI's own `grok models` once so the CLI renews its sign-in itself, then reads the renewed one. If the CLI is missing or cannot renew, the meter keeps the last reading, dated, and Capsule asks again after 30 minutes. Capsule never uses the refresh token or writes Grok's files.
+- The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs. Capsule now never sends a lapsed token: once per lapsed token it runs the CLI from its own folder (`~/.grok/bin/grok models`) so the CLI renews its sign-in itself, then reads the renewed one. If the CLI is missing or cannot renew, the meter keeps the last reading, dated, and Capsule does not ask again until the CLI writes a new token. Capsule never uses the refresh token, writes Grok's files, or runs a `grok` from anywhere else, and the command-line tool does not renew.
+- Token and spend rows now name the tool whose local logs they count (Claude Code, Codex CLI or Grok CLI). Use in other apps, such as Grok Bot, or on the web was never included, and the heading no longer suggests it is.
 
 ### Changed
 

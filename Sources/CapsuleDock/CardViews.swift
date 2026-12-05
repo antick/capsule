@@ -73,7 +73,7 @@ struct DockCardView: View {
   }
 }
 
-private func color(_ c: ThemeColor) -> Color { Color(c.nsColor) }
+func color(_ c: ThemeColor) -> Color { Color(c.nsColor) }
 
 private func date(_ iso: String) -> Date { looseDate(iso) ?? Date() }
 
@@ -286,36 +286,6 @@ struct ExtraRow: View {
         .frame(height: m.cardTextLine)
     }
     .contextMenu { Button(Copy.hideMetric) { rows.onHide(key) } }
-  }
-}
-
-/// How much the provider's agents have got through, from their own logs.
-struct TokenSection: View {
-  let tokens: TokenUsage
-  let m: HudMetrics
-  let theme: HudTheme
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: m.cardBucketGap) {
-      Text(tokens.todayCost == nil ? Copy.tokenUsage : Copy.tokensAndSpend).frame(height: m.cardTextLine)
-      row(Copy.tokensToday, tokens.todayTokens, tokens.todayCost)
-      row(Copy.tokensMonth, tokens.monthTokens, tokens.monthCost)
-    }
-    .font(.system(size: m.cardLabelSize))
-    .padding(.top, m.cardSectionGap)
-  }
-
-  /// Tokens, and beside them the spend they come to at list price.
-  private func row(_ label: String, _ value: Double, _ cost: Double?) -> some View {
-    let spend = cost.map { (tokens.costPartial == true ? Copy.atLeast : "") + formatMoney($0) }
-    return HStack(spacing: m.cardResetGap) {
-      Text(label).foregroundStyle(color(theme.textMuted))
-      Spacer(minLength: 0)
-      Text([formatCompactCount(value), spend].compactMap { $0 }.joined(separator: Copy.paceSeparator)).monospacedDigit()
-    }
-    .help(cost == nil ? "" : Copy.spendHint)
-    .lineLimit(1)
-    .frame(height: m.cardTextLine)
   }
 }
 

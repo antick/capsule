@@ -11,9 +11,14 @@ public struct MacUsageHost: UsageHost {
   /// For a local app's own server on loopback, whose certificate is its own.
   private let loopback: URLSession
   private let keys: KeyFile?
+  /// Whether readers may run another program, such as the Grok CLI to renew
+  /// its sign-in. The command-line tool turns this off: it starts afresh on
+  /// every call, so it could not keep the app's once-per-token limit.
+  private let runsCommands: Bool
 
-  public init(keys: KeyFile? = nil) {
+  public init(keys: KeyFile? = nil, runsCommands: Bool = true) {
     self.keys = keys
+    self.runsCommands = runsCommands
     let configuration = URLSessionConfiguration.ephemeral
     // Each request carries exactly the headers its provider sets: no cookies
     // a response left behind, and no cached answers.
@@ -61,7 +66,8 @@ public struct MacUsageHost: UsageHost {
     await keychainPassword(service: service, account: account)
   }
   public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
-    await CapsuleSystem.runCommand(path, arguments, timeout: timeout)
+    guard runsCommands else { return false }
+    return await CapsuleSystem.runCommand(path, arguments, timeout: timeout)
   }
 }
 

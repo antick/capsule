@@ -14,7 +14,7 @@ public struct GrokUsageProvider: UsageProvider {
     // The CLI's sign-in lasts hours and renews only while the CLI runs. A
     // lapsed one is not a sign-out: ask the CLI to renew it, the way it does
     // itself, and never send a token xAI will refuse.
-    if auth.expired, await renewal.shouldAsk(about: auth.token, now: now), await askCLIToRenew(host),
+    if auth.expired, await renewal.shouldAsk(about: auth.token), await askCLIToRenew(host),
       let renewed = await readAuth(host, path, now: now)
     {
       auth = renewed
@@ -40,38 +40,29 @@ private func readAuth(_ host: UsageHost, _ path: String, now: Date) async -> Gro
   return grokAuthFromFile(raw, now: now)
 }
 
-/// Runs the first Grok CLI found with a short, documented command, which makes
-/// it renew its own sign-in. Capsule never handles the refresh token or writes
-/// the CLI's files; the CLI does both, under its own locks.
+/// Runs the Grok CLI from its own folder with its model-listing command,
+/// which makes it renew its own sign-in. Capsule never handles the refresh
+/// token or writes the CLI's files; the CLI does both, under its own locks.
 private func askCLIToRenew(_ host: UsageHost) async -> Bool {
   let home = host.environment(UsageEndpoints.Grok.homeEnv).flatMap { $0.isEmpty ? nil : $0 }
     ?? joinPath(host.homeDir, [UsageEndpoints.Grok.homeFolder])
-  let candidates = [joinPath(home, UsageEndpoints.Grok.binaryInHome)] + UsageEndpoints.Grok.binaryPaths
-  for binary in candidates {
-    if await host.runCommand(
-      binary, UsageEndpoints.Grok.renewArguments, timeout: UsageEndpoints.Grok.renewTimeoutSeconds
-    ) {
-      return true
-    }
-  }
-  return false
+  return await host.runCommand(
+    joinPath(home, UsageEndpoints.Grok.binaryInHome), UsageEndpoints.Grok.renewArguments,
+    timeout: UsageEndpoints.Grok.renewTimeoutSeconds
+  )
 }
 
-/// Asks the CLI once per lapsed token. If the CLI could not renew it, perhaps
-/// because its sign-in was revoked, it is not asked again for a while, so a
-/// poll never runs the CLI each minute.
+/// Asks the CLI once per lapsed token, never again for the same one. A CLI
+/// that could not renew it, perhaps because the sign-in has truly ended, may
+/// fall back to its browser sign-in; asking on a timer could open that again
+/// and again. A new token, written when the user runs the CLI, is asked
+/// about afresh.
 actor GrokRenewal {
   private var lastToken: String?
-  private var lastAskedAt: Date?
 
-  func shouldAsk(about token: String, now: Date) -> Bool {
-    if token == lastToken, let lastAskedAt,
-      now.timeIntervalSince(lastAskedAt) < UsageEndpoints.Grok.renewRetrySeconds
-    {
-      return false
-    }
+  func shouldAsk(about token: String) -> Bool {
+    guard token != lastToken else { return false }
     lastToken = token
-    lastAskedAt = now
     return true
   }
 }

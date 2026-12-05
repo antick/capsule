@@ -10,6 +10,18 @@ extension Copy {
   public static let tokenUsage = "Token usage"
   public static let tokensToday = "Today"
   public static let tokensMonth = "Last 30 days"
+  /// The tool whose logs on this Mac the token counts come from.
+  public static func tokenSource(_ provider: ProviderId) -> String? {
+    switch provider {
+    case .claude: return "Claude Code"
+    case .codex: return "Codex CLI"
+    case .grok: return "Grok CLI"
+    default: return nil
+    }
+  }
+  public static func tokenSourceHint(_ source: String) -> String {
+    "Counted from \(source)’s logs on this Mac. Use in the provider’s other apps or on the web is not included."
+  }
   public static let usageTitleSuffix = " Usage"
   public static let usageDisabled = "Live usage disabled. Check usage in the provider’s app."
   public static let notConnected = "Not connected"

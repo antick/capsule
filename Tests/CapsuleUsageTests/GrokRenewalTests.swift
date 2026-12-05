@@ -24,6 +24,8 @@ private final class RenewingHost: UsageHost, @unchecked Sendable {
     lock.withLock { path == "/home/.grok/auth.json" ? auth : nil }
   }
 
+  func replaceAuth(_ next: String) { lock.withLock { auth = next } }
+
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
     lock.withLock {
       runs.append([path] + arguments)
@@ -65,19 +67,22 @@ struct GrokRenewalTests {
     #expect(host.sent.count == 1)
   }
 
-  @Test func aFailedRenewalIsNotRetriedEachPoll() async throws {
+  @Test func aFailedRenewalIsAskedOncePerToken() async throws {
     let host = RenewingHost(auth: authFile("old", expires: "2020-01-01T00:00:00Z"), renewed: nil)
     let provider = GrokUsageProvider()
     let first = try await provider.fetchSnapshot(host, now: now)
-    let tried = host.runs.count
-    #expect(tried == 1 + UsageEndpoints.Grok.binaryPaths.count)
+    // Only the CLI in its own folder: never a `grok` elsewhere on the Mac.
+    #expect(host.runs == [["/home/.grok/bin/grok", "models"]])
     #expect(first.status == .error && host.sent.isEmpty)
 
-    _ = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(60))
-    #expect(host.runs.count == tried)
+    // The same lapsed token is never asked about again, however long it waits.
+    _ = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(86_400))
+    #expect(host.runs.count == 1)
 
-    _ = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(UsageEndpoints.Grok.renewRetrySeconds))
-    #expect(host.runs.count == tried * 2)
+    // A different lapsed token, written by a later CLI run, is asked about.
+    host.replaceAuth(authFile("older", expires: "2020-02-01T00:00:00Z"))
+    _ = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(86_460))
+    #expect(host.runs.count == 2)
     #expect(host.sent.isEmpty)
   }
 }
