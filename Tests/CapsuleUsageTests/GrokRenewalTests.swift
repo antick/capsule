@@ -94,13 +94,12 @@ struct GrokRenewalTests {
   /// asked about again, so a CLI that falls back to its browser sign-in
   /// cannot open it at every launch.
   @Test func aRelaunchDoesNotAskAgain() async throws {
-    let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.old"
     let host = RenewingHost(auth: authFile("old", expires: "2020-01-01T00:00:00Z"), renewed: nil)
     _ = try await GrokUsageProvider().fetchSnapshot(host, now: now)
     _ = try await GrokUsageProvider().fetchSnapshot(host, now: now.addingTimeInterval(60))
     #expect(host.runs.count == 1)
-    // Only a digest is kept, never the token itself.
+    // Only a SHA-256 digest is kept, never the token or any part of it.
     let kept = try #require(host.marks[UsageEndpoints.Grok.renewalMark])
-    #expect(!kept.contains(token) && !kept.contains("e30"))
+    #expect(kept.count == 64 && kept.allSatisfy(\.isHexDigit))
   }
 }

@@ -9,3 +9,5 @@ b5f88146d6a94978047d0c71f9b040dd4ef9cfc5:packages/usage/src/usage.test.ts:generi
 b5f88146d6a94978047d0c71f9b040dd4ef9cfc5:packages/usage/src/usage.test.ts:generic-api-key:133
 6d154b786c9a48039473a19ce16c27a71ef4579b:packages/usage/src/usage.test.ts:generic-api-key:111
 ef979d8ce41d07367f0163e7be1d879c64fcaeb9:packages/usage/src/usage.test.ts:generic-api-key:96
+# A fake JWT in a Swift test: header {"alg":"HS256","typ":"JWT"}, payload {}, signature "old".
+f704dd540f420908faf9df9ba7571b795efc9c2e:Tests/CapsuleUsageTests/GrokRenewalTests.swift:generic-api-key:97
