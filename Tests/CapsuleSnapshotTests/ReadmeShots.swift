@@ -46,6 +46,24 @@ extension SnapshotTests {
 
   /// The Appearance page with no readings, so its preview runs on the
   /// sample readings and their own clock.
+  /// Percent labels on, with session and week: both figures stay inside the
+  /// rail at the smallest, usual and largest dock sizes, even at their widest.
+  @Test func dualFiguresFitTheRail() async throws {
+    // The widest pair, "100 · 100", beside the sample readings.
+    var readings = Demo.snapshots
+    for index in readings[0].buckets.indices { readings[0].buckets[index].percentUsed = 100 }
+    for scale in [HudScale.min, HudScale.default, HudScale.max] {
+      for style in MeterStyle.allCases {
+        var look = look(.rightEdge, style: .rail, theme: .sage, count: Demo.snapshots.count)
+        look.spec.metrics = hudMetrics(scale)
+        look.spec.railLength = railLengthForCount(look.spec.metrics, Demo.snapshots.count)
+        look.rings = .sessionAndWeek
+        look.meterStyle = style
+        _ = try await render("dual-figures-\(style.rawValue)-\(Int(scale * 100))", look: look, card: .closed, readings: readings)
+      }
+    }
+  }
+
   @Test func readmeSettings() async throws {
     _ = NSApplication.shared
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {

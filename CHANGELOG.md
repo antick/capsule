@@ -12,6 +12,7 @@ All notable changes to Capsule are documented in this file.
 ### Fixed
 
 - The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs. Capsule now never sends a lapsed token, or one less than a minute from lapsing: once per lapsed token, even across relaunches, it runs the CLI from its own folder (`~/.grok/bin/grok models`) so the CLI renews its sign-in itself, then reads the renewed one. If the CLI is missing or cannot renew, the meter keeps the last reading, dated, and Capsule does not ask again until the CLI writes a new token. Capsule keeps only a digest of the token it asked about, never uses the refresh token, writes Grok's files, or runs a `grok` from anywhere else, and the command-line tool does not renew.
+- With session and week shown, the two figures under a dock meter no longer run past the rail and get cut off at both ends. The pair carries one percent sign ("100 · 85%"), uses thin spaces, and shrinks slightly only when it would still not fit; VoiceOver still reads both figures in full.
 - Token and spend rows now say they are counted on this Mac, with a tooltip naming the local apps whose logs count (for Codex, its CLI, desktop app and editor extensions) and what is not included. Grok Bot keeps no logs here, so its use was never in the Grok numbers, and the heading no longer suggests it is.
 
 ### Changed

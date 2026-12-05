@@ -164,6 +164,25 @@ extension CapsuleSettings {
 public enum DualRing {
   public static let strokeShare = 0.6
   public static let gapShare = 0.2
+  /// Between the session's figure and the week's under a meter. Thin spaces
+  /// keep the pair inside the rail.
+  public static let captionSeparator = "\u{2009}·\u{2009}"
+  /// The smallest the pair's text shrinks to, in shares of its usual size,
+  /// when it would still run past the rail.
+  public static let captionMinFontShare = 0.75
+}
+
+/// The figures under a meter. One reads as before, "85%". A pair carries one
+/// percent sign, on its last figure, as "100 · 85%" does: with a sign on
+/// each, "100% · 100%" is wider than the rail and is cut at both ends.
+public func meterCaption(_ figures: [Double?]) -> String {
+  let last = figures.lastIndex { $0 != nil }
+  return figures.enumerated().map { index, figure in
+    guard let figure else { return Copy.noReading }
+    let number = jsString(.number(figure))
+    return figures.count == 1 || index == last ? number + Copy.percentSuffix : number
+  }
+  .joined(separator: figures.count == 1 ? "" : DualRing.captionSeparator)
 }
 
 /// A gauge tile on the dock, in shares of the meter's size.

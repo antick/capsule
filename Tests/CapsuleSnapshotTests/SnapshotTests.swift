@@ -40,13 +40,14 @@ struct SnapshotTests {
 
   /// `desktop: false` leaves the background clear, for the README to frame.
   func render(
-    _ name: String, look: DockLook, card: Card, peek: Bool = false, desktop: Bool = true
+    _ name: String, look: DockLook, card: Card, peek: Bool = false, desktop: Bool = true,
+    readings shown: [UsageSnapshot] = Demo.snapshots
   ) async throws -> NSBitmapImageRep {
     _ = NSApplication.shared
     let behavior = DockBehavior(clock: MainClock())
     let view = DockView(look: look, behavior: behavior)
     var inputs = DockBehavior.Inputs()
-    var readings = Demo.snapshots
+    var readings = shown
     switch card {
     case .unauthenticated:
       readings[0] = UsageSnapshot(
