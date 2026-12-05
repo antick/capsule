@@ -10,6 +10,26 @@ extension Copy {
   public static let tokenUsage = "Token usage"
   public static let tokensToday = "Today"
   public static let tokensMonth = "Last 30 days"
+  /// Where token counts come from: logs on this Mac, whichever local app of
+  /// the provider's wrote them. Never one tool's name: Codex's logs, say, are
+  /// written by its CLI, desktop app and editor extensions alike.
+  public static let tokenSource = "This Mac"
+  /// What the counts include, and what they cannot.
+  public static func tokenSourceHint(_ provider: ProviderId) -> String? {
+    switch provider {
+    case .claude:
+      return "Counted from Claude Code logs on this Mac: the terminal, desktop app, editors and SDK tools. "
+        + "Chats on claude.ai and in the Claude app are not included."
+    case .codex:
+      return "Counted from Codex logs on this Mac: the CLI, desktop app and editor extensions. "
+        + "Cloud tasks and ChatGPT are not included."
+    case .grok:
+      return "Counted from the Grok CLI’s logs on this Mac. "
+        + "Grok Bot, the Grok app and grok.com keep no logs here and are not included."
+    default:
+      return nil
+    }
+  }
   public static let usageTitleSuffix = " Usage"
   public static let usageDisabled = "Live usage disabled. Check usage in the provider’s app."
   public static let notConnected = "Not connected"

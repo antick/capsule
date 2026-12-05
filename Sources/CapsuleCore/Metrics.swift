@@ -79,6 +79,12 @@ public func meterBlockSize(_ m: HudMetrics, compact: Bool = false) -> Double {
   compact ? m.meterSize : m.meterSize + m.meterLabelGap + m.percentBlock
 }
 
+/// The widest a meter's figures may draw: inside the rail's edge, and short
+/// of the next meter on a dock that runs along the top.
+public func meterCaptionWidth(_ m: HudMetrics) -> Double {
+  Swift.min(m.railWidth - m.railPaddingX, m.meterSize + m.itemGap)
+}
+
 public func meterStrideSize(_ m: HudMetrics, compact: Bool = false) -> Double {
   meterBlockSize(m, compact: compact) + m.itemGap
 }

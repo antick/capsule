@@ -131,6 +131,9 @@ public func mapGrokCredits(
 public struct GrokAuth: Sendable, Equatable {
   public let token: String
   public let userId: String?
+  /// The file says this token has lapsed. Only the Grok CLI renews it, the
+  /// next time it runs; until then xAI would only refuse it.
+  public var expired: Bool = false
 }
 
 private struct GrokCandidate {
@@ -143,16 +146,19 @@ private func isLikelyJwt(_ value: String) -> Bool {
   value.hasPrefix("eyJ") && value.split(separator: ".").count >= 3
 }
 
-/// Whether the entry says it has already lapsed.
+/// Whether the entry has lapsed, or will within a short margin. This decides
+/// both which of several tokens to prefer and whether a token is sent at all:
+/// a token sent in its last seconds can be refused on arrival, and a refusal
+/// reads as "not signed in". Counting it lapsed a little early hands it to
+/// the CLI for renewal instead, as the CLI itself renews ahead of expiry.
 ///
-/// This reads the wall clock, exactly as the original does, so it is not a
-/// pure function of its input. It only ever decides *preference* between
-/// several tokens — an expired token is still returned when it is the only
-/// one — so the outcome stays stable for a file with a single entry.
+/// This reads the wall clock, so it is not a pure function of its input. An
+/// expired token is still returned when it is the only one, and the caller
+/// then decides not to send it.
 private func isExpired(_ record: [String: JSONValue], now: Date) -> Bool {
   let raw =
     record["expires_at"] ?? record["expiresAt"] ?? record["expires"]
-  let cutoff = now.addingTimeInterval(-30).timeIntervalSince1970
+  let cutoff = now.addingTimeInterval(UsageEndpoints.Grok.expiryMarginSeconds).timeIntervalSince1970
   switch raw {
   case .number(let value):
     let seconds = value < 1e12 ? value : value / 1000
@@ -208,7 +214,7 @@ public func grokAuthFromFile(_ raw: String, now: Date = Date()) -> GrokAuth? {
   collect(parsed, into: &found, now: now)
   guard let preferred = found.first(where: { !$0.expired }) ?? found.first
   else { return nil }
-  return GrokAuth(token: preferred.token, userId: preferred.userId)
+  return GrokAuth(token: preferred.token, userId: preferred.userId, expired: preferred.expired)
 }
 
 public func grokTokenFromFile(_ raw: String, now: Date = Date()) -> String? {

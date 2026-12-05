@@ -106,6 +106,20 @@ open class FlippedView: NSView {
   public required init?(coder: NSCoder) { fatalError("built in code") }
 }
 
+/// The dock's digit font at `size`, or smaller, down to `minShare` of it,
+/// until `text` fits `width`.
+func fittedDigitFont(_ text: String, size: Double, width: Double, minShare: Double) -> NSFont {
+  func font(_ points: Double) -> NSFont { NSFont.monospacedDigitSystemFont(ofSize: points, weight: .regular) }
+  func drawn(_ points: Double) -> Double { (text as NSString).size(withAttributes: [.font: font(points)]).width }
+  let floor = size * minShare
+  guard drawn(size) > width else { return font(size) }
+  // Widths do not scale exactly with the size, so step down from the
+  // estimate a tenth of a point at a time until the text fits.
+  var points = Swift.max(floor, (size * width / drawn(size) * 10).rounded(.down) / 10)
+  while points > floor, drawn(points) > width { points = Swift.max(floor, points - 0.1) }
+  return font(points)
+}
+
 /// A label for the dock: system type, no editing, no background.
 @MainActor
 func dockLabel(size: Double, weight: NSFont.Weight = .regular, color: ThemeColor) -> NSTextField {

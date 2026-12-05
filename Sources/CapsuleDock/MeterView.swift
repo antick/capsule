@@ -143,6 +143,8 @@ public final class MeterView: FlippedView {
 
   public override func layout() {
     super.layout()
+    // Wider than the text may draw, so the field's own inset never clips
+    // it; the text is fitted to `meterCaptionWidth` instead.
     caption.frame = CGRect(
       x: -metrics.meterSize / 2, y: metrics.meterSize + metrics.meterLabelGap,
       width: metrics.meterSize * 2, height: metrics.percentBlock
@@ -161,9 +163,15 @@ public final class MeterView: FlippedView {
     let innerRounded = next.inner.map { jsRound($0) }
     let innerShown = innerRounded.map { next.display == .remaining ? 100 - $0 : $0 }
     let figures = [shown] + (next.inner == nil ? [] : [innerShown])
+    // VoiceOver hears every figure with its sign; the caption is trimmed to
+    // fit the rail.
     let label = figures.map { $0.map { "\(jsString(.number($0)))\(Copy.percentSuffix)" } ?? Copy.noReading }
       .joined(separator: Copy.paceSeparator)
-    caption.stringValue = label
+    let text = meterCaption(figures)
+    caption.font = fittedDigitFont(
+      text, size: metrics.percentFontSize, width: meterCaptionWidth(metrics),
+      minShare: DualRing.captionMinFontShare)
+    caption.stringValue = text
     caption.isHidden = next.compact
     setAccessibilityLabel(
       ["\(next.label) \(label)", next.incident.map(Copy.label)].compactMap { $0 }.joined(separator: Copy.paceSeparator))

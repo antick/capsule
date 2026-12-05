@@ -43,7 +43,9 @@ var snapshots: [UsageSnapshot]
 var source = "cache"
 if has("--refresh") {
   source = "live"
-  let host = MacPollerHost(store: store).usage
+  // No renewal from here: each call starts afresh, so it could not keep the
+  // app's once-per-token limit on running the Grok CLI.
+  let host = MacUsageHost(keys: KeyFile(directory: store.directory), runsCommands: false)
   let meters = settings.enabledMeters
   // A provider the app is backing off from is not asked again here: that
   // would spend the same rate limit twice. Its last reading stands in.
