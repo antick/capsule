@@ -60,6 +60,9 @@ public struct MacUsageHost: UsageHost {
   public func readSecret(_ service: String, account: String) async -> String? {
     await keychainPassword(service: service, account: account)
   }
+  public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
+    await CapsuleSystem.runCommand(path, arguments, timeout: timeout)
+  }
 }
 
 /// The activity readers' and token scanner's view of this Mac.

@@ -11,7 +11,7 @@ All notable changes to Capsule are documented in this file.
 
 ### Fixed
 
-- The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs, so a lapsed token is no longer sent to xAI; the meter keeps the last reading, dated, until the CLI renews it.
+- The Grok meter no longer drops to "not signed in" between Grok CLI runs. The CLI's sign-in lapses after a few hours and renews only when the CLI runs. Capsule now never sends a lapsed token: it runs the CLI's own `grok models` once so the CLI renews its sign-in itself, then reads the renewed one. If the CLI is missing or cannot renew, the meter keeps the last reading, dated, and Capsule asks again after 30 minutes. Capsule never uses the refresh token or writes Grok's files.
 
 ### Changed
 

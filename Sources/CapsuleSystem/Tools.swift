@@ -40,6 +40,33 @@ private func runToolNow(_ path: String, _ arguments: [String], timeout: Double) 
   return String(data: data, encoding: .utf8)
 }
 
+/// Runs a program for its effect alone. Its output goes nowhere, so a helper
+/// it leaves running cannot hold a pipe open; it is stopped at the deadline.
+func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
+  await withCheckedContinuation { continuation in
+    DispatchQueue.global(qos: .utility).async {
+      let process = Process()
+      process.executableURL = URL(fileURLWithPath: path)
+      process.arguments = arguments
+      process.standardOutput = FileHandle.nullDevice
+      process.standardError = FileHandle.nullDevice
+      process.standardInput = FileHandle.nullDevice
+      let done = DispatchSemaphore(value: 0)
+      process.terminationHandler = { _ in done.signal() }
+      do { try process.run() } catch {
+        continuation.resume(returning: false)
+        return
+      }
+      if done.wait(timeout: .now() + timeout) == .timedOut {
+        process.terminate()
+        continuation.resume(returning: false)
+        return
+      }
+      continuation.resume(returning: process.terminationStatus == 0)
+    }
+  }
+}
+
 /// Every process with its command line, from `ps`.
 func runningProcesses() async -> [(pid: Int, command: String)] {
   guard let text = await runTool(SystemTools.ps, ["-ax", "-o", "pid=,command="]) else { return [] }
