@@ -106,8 +106,6 @@ open class FlippedView: NSView {
   public required init?(coder: NSCoder) { fatalError("built in code") }
 }
 
-/// A label for the dock: system type, no editing, no background.
-@MainActor
 /// The dock's digit font at `size`, or smaller, down to `minShare` of it,
 /// until `text` fits `width`.
 func fittedDigitFont(_ text: String, size: Double, width: Double, minShare: Double) -> NSFont {
@@ -122,6 +120,8 @@ func fittedDigitFont(_ text: String, size: Double, width: Double, minShare: Doub
   return font(points)
 }
 
+/// A label for the dock: system type, no editing, no background.
+@MainActor
 func dockLabel(size: Double, weight: NSFont.Weight = .regular, color: ThemeColor) -> NSTextField {
   let label = NSTextField(labelWithString: "")
   label.font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)

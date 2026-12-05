@@ -44,8 +44,6 @@ extension SnapshotTests {
     _ = try await render("readme-top-midnight", look: top, card: .open, desktop: false)
   }
 
-  /// The Appearance page with no readings, so its preview runs on the
-  /// sample readings and their own clock.
   /// Percent labels on, with session and week: both figures stay inside the
   /// rail at the smallest, usual and largest dock sizes, even at their widest.
   @Test func dualFiguresFitTheRail() async throws {
@@ -64,6 +62,8 @@ extension SnapshotTests {
     }
   }
 
+  /// The Appearance page with no readings, so its preview runs on the
+  /// sample readings and their own clock.
   @Test func readmeSettings() async throws {
     _ = NSApplication.shared
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {
