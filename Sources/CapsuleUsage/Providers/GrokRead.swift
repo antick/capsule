@@ -1,4 +1,5 @@
 import CapsuleCore
+import CryptoKit
 import Foundation
 
 public struct GrokUsageProvider: UsageProvider {
@@ -14,7 +15,7 @@ public struct GrokUsageProvider: UsageProvider {
     // The CLI's sign-in lasts hours and renews only while the CLI runs. A
     // lapsed one is not a sign-out: ask the CLI to renew it, the way it does
     // itself, and never send a token xAI will refuse.
-    if auth.expired, await renewal.shouldAsk(about: auth.token), await askCLIToRenew(host),
+    if auth.expired, await renewal.shouldAsk(about: auth.token, host), await askCLIToRenew(host),
       let renewed = await readAuth(host, path, now: now)
     {
       auth = renewed
@@ -52,19 +53,31 @@ private func askCLIToRenew(_ host: UsageHost) async -> Bool {
   )
 }
 
-/// Asks the CLI once per lapsed token, never again for the same one. A CLI
-/// that could not renew it, perhaps because the sign-in has truly ended, may
-/// fall back to its browser sign-in; asking on a timer could open that again
-/// and again. A new token, written when the user runs the CLI, is asked
-/// about afresh.
+/// Asks the CLI once per lapsed token, never again for the same one, even
+/// after a relaunch. A CLI that could not renew it, perhaps because the
+/// sign-in has truly ended, may fall back to its browser sign-in; asking again
+/// on a timer or at every launch could open that again and again. A new
+/// token, written when the user runs the CLI, is asked about afresh.
+///
+/// Only a digest of the token is kept, in memory and across launches.
 actor GrokRenewal {
-  private var lastToken: String?
+  private var lastDigest: String?
 
-  func shouldAsk(about token: String) -> Bool {
-    guard token != lastToken else { return false }
-    lastToken = token
+  func shouldAsk(about token: String, _ host: UsageHost) async -> Bool {
+    let digest = grokTokenDigest(token)
+    guard digest != lastDigest else { return false }
+    // Claimed before any wait, so two reads at once cannot both ask.
+    lastDigest = digest
+    if await host.loadMark(UsageEndpoints.Grok.renewalMark) == digest { return false }
+    await host.saveMark(UsageEndpoints.Grok.renewalMark, digest)
     return true
   }
+}
+
+/// A token's SHA-256, in hex: enough to recognise it again, useless as a
+/// credential.
+func grokTokenDigest(_ token: String) -> String {
+  SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
 }
 
 /// No reading this time. The poller keeps the previous numbers and marks them

@@ -15,9 +15,12 @@ public struct MacUsageHost: UsageHost {
   /// its sign-in. The command-line tool turns this off: it starts afresh on
   /// every call, so it could not keep the app's once-per-token limit.
   private let runsCommands: Bool
+  /// Where readers keep their small notes across launches.
+  private let marks: JSONStore?
 
-  public init(keys: KeyFile? = nil, runsCommands: Bool = true) {
+  public init(keys: KeyFile? = nil, marks: JSONStore? = nil, runsCommands: Bool = true) {
     self.keys = keys
+    self.marks = marks
     self.runsCommands = runsCommands
     let configuration = URLSessionConfiguration.ephemeral
     // Each request carries exactly the headers its provider sets: no cookies
@@ -69,6 +72,15 @@ public struct MacUsageHost: UsageHost {
     guard runsCommands else { return false }
     return await CapsuleSystem.runCommand(path, arguments, timeout: timeout)
   }
+  public func loadMark(_ name: String) async -> String? {
+    marks?.load(StoreFiles.usageMarks, as: [String: String].self)?[name]
+  }
+  public func saveMark(_ name: String, _ value: String) async {
+    guard let marks else { return }
+    var all = marks.load(StoreFiles.usageMarks, as: [String: String].self) ?? [:]
+    all[name] = value
+    marks.save(StoreFiles.usageMarks, all)
+  }
 }
 
 /// The activity readers' and token scanner's view of this Mac.
@@ -116,7 +128,7 @@ public struct MacPollerHost: PollerHost {
   /// Reads with the keys saved beside the rest of the app's files, unless
   /// a host is given.
   public init(usage: UsageHost? = nil, store: JSONStore) {
-    self.usage = usage ?? MacUsageHost(keys: KeyFile(directory: store.directory))
+    self.usage = usage ?? MacUsageHost(keys: KeyFile(directory: store.directory), marks: store)
     self.store = store
   }
 
@@ -133,4 +145,7 @@ public enum StoreFiles {
   public static let backoff = "usage-backoff.json"
   public static let snapshots = "usage-snapshots.json"
   public static let tokenCache = "token-cache.json"
+  /// Readers' notes across launches, such as which lapsed Grok sign-in the
+  /// CLI was last asked to renew (as a digest, never the token).
+  public static let usageMarks = "usage-marks.json"
 }

@@ -2079,6 +2079,46 @@
             "iconId" : "grok",
             "primaryPercent" : null,
             "providerId" : "grok",
+            "status" : "error"
+          }
+        },
+        "requests" : [
+
+        ]
+      },
+      "input" : {
+        "commands" : [
+
+        ],
+        "env" : {
+
+        },
+        "files" : {
+          "/home/.grok/auth.json" : "{\"k\":{\"key\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.signear\",\"expires_at\":\"2026-08-27T11:22:10Z\"}}"
+        },
+        "home" : "/home",
+        "provider" : "grok",
+        "responses" : [
+
+        ],
+        "secrets" : {
+
+        }
+      },
+      "name" : "grok: a token in its last seconds is renewed, not sent and refused"
+    },
+    {
+      "expected" : {
+        "outcome" : {
+          "snapshot" : {
+            "buckets" : [
+
+            ],
+            "displayName" : "Grok",
+            "fetchedAt" : "2026-08-27T11:22:00.000Z",
+            "iconId" : "grok",
+            "primaryPercent" : null,
+            "providerId" : "grok",
             "status" : "unauthenticated"
           }
         },

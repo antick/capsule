@@ -62,6 +62,9 @@ public protocol UsageHost: Sendable {
   /// Runs a program with no input and its output discarded. True when it
   /// exited cleanly within the time given.
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool
+  /// A small note a reader keeps across launches, never a credential.
+  func loadMark(_ name: String) async -> String?
+  func saveMark(_ name: String, _ value: String) async
   /// Where "today" begins for spend read by the day.
   var timeZone: TimeZone { get }
 }
@@ -97,6 +100,8 @@ extension UsageHost {
   /// A generic-password item by service and account.
   public func readSecret(_ service: String, account: String) async -> String? { nil }
   public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool { false }
+  public func loadMark(_ name: String) async -> String? { nil }
+  public func saveMark(_ name: String, _ value: String) async {}
   public var timeZone: TimeZone { .current }
 }
 

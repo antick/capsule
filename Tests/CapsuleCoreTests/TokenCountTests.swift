@@ -47,3 +47,21 @@ struct TokenCountTests {
     }
   }
 }
+
+@Suite("Where token counts come from")
+struct TokenSourceTests {
+  /// Codex's and Claude's logs are written by their desktop apps and editors
+  /// as well as their CLIs, so no hint may say only one tool's use counts.
+  @Test func eachHintNamesWhatItCountsAndWhatItCannot() throws {
+    let codex = try #require(Copy.tokenSourceHint(.codex))
+    #expect(codex.contains("desktop app") && codex.contains("Cloud tasks"))
+    let claude = try #require(Copy.tokenSourceHint(.claude))
+    #expect(claude.contains("desktop app") && claude.contains("claude.ai"))
+    let grok = try #require(Copy.tokenSourceHint(.grok))
+    #expect(grok.contains("Grok CLI") && grok.contains("Grok Bot"))
+  }
+
+  @Test func providersWithoutLocalLogsHaveNoHint() {
+    #expect(Copy.tokenSourceHint(.cursor) == nil)
+  }
+}

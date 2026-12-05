@@ -38,6 +38,10 @@ public enum UsageEndpoints {
     public static let homeFolder = ".grok"
     public static let authPath = [homeFolder, "auth.json"]
     public static let homeEnv = "GROK_HOME"
+    /// A token this close to its saved expiry is treated as already lapsed,
+    /// so it is renewed rather than sent and refused. The CLI itself renews
+    /// five minutes early.
+    public static let expiryMarginSeconds = 60.0
     /// The CLI inside its own folder (moved by `GROK_HOME`). Only this copy
     /// is run: a `grok` elsewhere on the Mac may be another program, such as
     /// Homebrew's unrelated regex tool.
@@ -48,6 +52,8 @@ public enum UsageEndpoints {
     /// stops, the meter falls back to its last reading.
     public static let renewArguments = ["models"]
     public static let renewTimeoutSeconds = 30.0
+    /// The note naming the last lapsed token the CLI was asked to renew.
+    public static let renewalMark = "grok.renewal"
   }
 
   public enum Cursor {

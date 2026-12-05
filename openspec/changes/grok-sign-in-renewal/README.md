@@ -7,20 +7,23 @@ while the CLI runs, so Capsule sent a lapsed token and xAI refused it.
 ## What changes
 
 1. **A lapsed token is never sent.** The reader checks the `expires_at` the
-   CLI writes. A lapsed sign-in is not a sign-out: the meter keeps its last
-   reading, marked stale.
+   CLI writes and counts a token lapsed a minute early, so it is never sent
+   in its last seconds and refused. A lapsed sign-in is not a sign-out: the
+   meter keeps its last reading, marked stale.
 2. **The CLI renews its own sign-in.** For each lapsed token, once, Capsule
    runs the CLI from its own folder (`$GROK_HOME/bin/grok`, by default
    `~/.grok/bin/grok`) with `grok models`, then reads the file again. Capsule
    never uses the refresh token, never acts as the CLI's sign-in client, and
    never writes Grok's files. It never runs a `grok` found anywhere else, and
-   never asks again about a token it has asked about, so a CLI whose sign-in
-   has truly ended cannot be made to start its browser sign-in repeatedly.
+   never asks again about a token it has asked about, even after a relaunch, so
+   a CLI whose sign-in has truly ended cannot be made to start its browser
+   sign-in repeatedly. Only a SHA-256 digest of that token is kept.
    The command-line tool does not renew.
-3. **Token counts name their source.** The card's token rows count one tool's
-   logs on this Mac: Claude Code, the Codex CLI or the Grok CLI. The heading
-   now says which, and its tooltip says that use in the provider's other apps
-   (for Grok, Grok Bot) or on the web is not included.
+3. **Token counts say where they are counted.** The card's token rows count
+   logs on this Mac. The heading now says "This Mac", and its tooltip names
+   the local apps that write those logs (for Codex: the CLI, desktop app and
+   editor extensions) and what is not included (for Grok: Grok Bot, the Grok
+   app and grok.com, which keep no logs here).
 
 ## Why this way
 

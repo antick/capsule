@@ -23,4 +23,22 @@ struct RunCommandTests {
     #expect(await runCommand("/bin/sleep", ["10"], timeout: 0.5) == false)
     #expect(Date().timeIntervalSince(started) < 5)
   }
+
+  /// The command-line tool's host never runs another program.
+  @Test func aHostWithCommandsOffRunsNothing() async {
+    #expect(await MacUsageHost(runsCommands: false).runCommand("/usr/bin/true", [], timeout: 5) == false)
+    #expect(await MacUsageHost().runCommand("/usr/bin/true", [], timeout: 5))
+  }
+
+  /// A reader's note survives a new host over the same store, as after a relaunch.
+  @Test func marksSurviveANewHost() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let store = JSONStore(directory: folder)
+    await MacUsageHost(marks: store).saveMark("grok.renewal", "abc")
+    await MacUsageHost(marks: store).saveMark("other", "def")
+    #expect(await MacUsageHost(marks: store).loadMark("grok.renewal") == "abc")
+    #expect(await MacUsageHost().loadMark("grok.renewal") == nil)
+  }
 }

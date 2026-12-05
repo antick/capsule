@@ -10,6 +10,8 @@ private final class RenewingHost: UsageHost, @unchecked Sendable {
   private let renewed: String?
   private(set) var runs: [[String]] = []
   private(set) var sent: [String] = []
+  /// Notes kept across launches, as the app's store keeps them.
+  private(set) var marks: [String: String] = [:]
 
   init(auth: String, renewed: String?) {
     self.auth = auth
@@ -25,6 +27,8 @@ private final class RenewingHost: UsageHost, @unchecked Sendable {
   }
 
   func replaceAuth(_ next: String) { lock.withLock { auth = next } }
+  func loadMark(_ name: String) async -> String? { lock.withLock { marks[name] } }
+  func saveMark(_ name: String, _ value: String) async { lock.withLock { marks[name] = value } }
 
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
     lock.withLock {
@@ -84,5 +88,19 @@ struct GrokRenewalTests {
     _ = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(86_460))
     #expect(host.runs.count == 2)
     #expect(host.sent.isEmpty)
+  }
+
+  /// A relaunch starts a fresh reader; the same lapsed token is still not
+  /// asked about again, so a CLI that falls back to its browser sign-in
+  /// cannot open it at every launch.
+  @Test func aRelaunchDoesNotAskAgain() async throws {
+    let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.old"
+    let host = RenewingHost(auth: authFile("old", expires: "2020-01-01T00:00:00Z"), renewed: nil)
+    _ = try await GrokUsageProvider().fetchSnapshot(host, now: now)
+    _ = try await GrokUsageProvider().fetchSnapshot(host, now: now.addingTimeInterval(60))
+    #expect(host.runs.count == 1)
+    // Only a digest is kept, never the token itself.
+    let kept = try #require(host.marks[UsageEndpoints.Grok.renewalMark])
+    #expect(!kept.contains(token) && !kept.contains("e30"))
   }
 }
