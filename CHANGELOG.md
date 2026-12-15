@@ -2,6 +2,12 @@
 
 All notable changes to Capsule are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- Pin the landing page's css-what to exactly 8.1.0 through an override in `apps/landing/pnpm-workspace.yaml`, fixing GHSA-9j36-46c5-8qff, GHSA-4x64-245j-54h4 and GHSA-2xp8-p559-r942. svgo 4.1.0, used by Astro 7.4.8 up to 7.5.1, still requires css-what ^7, so no parent upgrade reaches the fix. css-what 8 is ESM-only, so svgo's CommonJS build loads it through `require(esm)`, which needs Node 20.19 or newer; the repo pins Node 24.22.0. 8.1.0 also makes parsing and stringifying stricter: parse rejects unescaped `{`, `}`, `@` and `(` at the start of a name and accepts `xml:lang` style attribute names, and stringify escapes more characters. The built site is unchanged. Drop the override once svgo depends on css-what 8.1.0 or newer.
+
 ## 0.5.0
 
 ### Added
