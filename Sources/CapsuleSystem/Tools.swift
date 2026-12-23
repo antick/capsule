@@ -86,6 +86,7 @@ private func runReportNow(_ path: String, _ arguments: [String], environment: [S
 {
   let files = FileManager.default
   guard files.isExecutableFile(atPath: path) else { return nil }
+  let unfinished = CommandReport(status: nil)
   let folder = files.temporaryDirectory.appendingPathComponent("capsule-\(UUID().uuidString)", isDirectory: true)
   defer { try? files.removeItem(at: folder) }
   let blocked = folder.appendingPathComponent("open")
@@ -97,7 +98,7 @@ private func runReportNow(_ path: String, _ arguments: [String], environment: [S
     files.createFile(atPath: blocked.path, contents: Data("#!/bin/sh\nexit 1\n".utf8), attributes: owner),
     files.createFile(atPath: output.path, contents: nil), files.createFile(atPath: errors.path, contents: nil),
     let outputHandle = try? FileHandle(forWritingTo: output), let errorHandle = try? FileHandle(forWritingTo: errors)
-  else { return nil }
+  else { return unfinished }
   defer {
     try? outputHandle.close()
     try? errorHandle.close()
@@ -115,13 +116,13 @@ private func runReportNow(_ path: String, _ arguments: [String], environment: [S
   process.standardError = errorHandle
   let done = DispatchSemaphore(value: 0)
   process.terminationHandler = { _ in done.signal() }
-  do { try process.run() } catch { return nil }
+  do { try process.run() } catch { return unfinished }
   if done.wait(timeout: .now() + timeout) == .timedOut {
     process.terminate()
     if done.wait(timeout: .now() + SystemTools.stopGraceSeconds) == .timedOut { kill(process.processIdentifier, SIGKILL) }
-    return nil
+    return unfinished
   }
-  guard let printed = try? Data(contentsOf: output) else { return nil }
+  guard let printed = try? Data(contentsOf: output) else { return unfinished }
   let complaints = (try? Data(contentsOf: errors)) ?? Data()
   return CommandReport(
     status: Int(process.terminationStatus), output: String(decoding: printed, as: UTF8.self),

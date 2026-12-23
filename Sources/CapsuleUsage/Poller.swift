@@ -121,7 +121,7 @@ public actor UsagePoller {
     let now = nowMs
     // Signed out a moment ago: still signed out, most likely, and asking
     // again each poll spends the account's goodwill on a known answer.
-    if !asked, let previous, let since = signedOutAt[key], now - since < PollerTuning.signedOutRetryMs {
+    if !asked, let previous, let since = signedOutAt[key], now - since < provider.signedOutRetryMs {
       return previous
     }
     // Inside a penalty the answer is already known: show the dated numbers

@@ -304,6 +304,7 @@ struct SignedOutTests {
   struct SignedOut: UsageProvider {
     let id = ProviderId.codex
     let reads: Counter
+    var signedOutRetryMs = PollerTuning.signedOutRetryMs
 
     func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
       await reads.bump()
@@ -325,6 +326,26 @@ struct SignedOutTests {
     func saveBackoff(_ until: [String: Double]) {}
     func loadSnapshots() -> [UsageSnapshot] { [] }
     func saveSnapshots(_ snapshots: [UsageSnapshot]) {}
+  }
+
+  /// Antigravity's CLI rests ten minutes between runs, signed out as well.
+  @Test func aProviderCanAskToBeLeftAloneLonger() async {
+    var settings = CapsuleSettings.defaults
+    settings.enabledProviderIds = [.codex]
+    let frozen = settings
+    let reads = Counter()
+    let clock = Clock()
+    let wait = AntigravityUsageProvider().signedOutRetryMs
+    let poller = UsagePoller(
+      providers: [SignedOut(reads: reads, signedOutRetryMs: wait)], host: Host(clock: clock),
+      settings: { frozen }, onChange: { _ in })
+    await poller.start()
+    clock.ms += 599_000
+    await poller.refresh()
+    #expect(await reads.value == 1)
+    clock.ms += 1_000
+    await poller.refresh()
+    #expect(await reads.value == 2)
   }
 
   @Test func isAskedAgainOnlyEveryFewMinutesUnlessClicked() async {

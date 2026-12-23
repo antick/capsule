@@ -15,6 +15,7 @@ public struct MacUsageHost: UsageHost {
   private let runsCommands: Bool
   /// Where readers keep their small notes across launches.
   private let marks: JSONStore?
+  private static let marksLock = NSLock()
 
   public init(keys: KeyFile? = nil, marks: JSONStore? = nil, runsCommands: Bool = true) {
     self.keys = keys
@@ -72,9 +73,12 @@ public struct MacUsageHost: UsageHost {
   }
   public func saveMark(_ name: String, _ value: String) async {
     guard let marks else { return }
-    var all = marks.load(StoreFiles.usageMarks, as: [String: String].self) ?? [:]
-    all[name] = value
-    marks.save(StoreFiles.usageMarks, all)
+    // Two readers may note something at once; neither may lose the other's.
+    Self.marksLock.withLock {
+      var all = marks.load(StoreFiles.usageMarks, as: [String: String].self) ?? [:]
+      all[name] = value
+      marks.save(StoreFiles.usageMarks, all)
+    }
   }
 }
 

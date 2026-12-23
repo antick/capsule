@@ -1,3 +1,4 @@
+import CapsuleUsage
 import Foundation
 import Testing
 
@@ -47,9 +48,9 @@ struct RunCommandTests {
     #expect(!FileManager.default.fileExists(atPath: lines.last ?? "/"))
   }
 
-  @Test func aHungReportIsStoppedAndAMissingOneIsNil() async {
+  @Test func aHungReportIsUnfinishedAndAMissingOneIsNil() async {
     let started = Date()
-    #expect(await runReport("/bin/sleep", ["10"], environment: [:], timeout: 0.5) == nil)
+    #expect(await runReport("/bin/sleep", ["10"], environment: [:], timeout: 0.5) == CommandReport(status: nil))
     #expect(Date().timeIntervalSince(started) < 5)
     #expect(await runReport("/nonexistent/agy", [], environment: [:], timeout: 5) == nil)
     #expect(await MacUsageHost(runsCommands: false).runReport("/bin/echo", [], environment: [:], timeout: 5) == nil)

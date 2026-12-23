@@ -55,7 +55,7 @@ if has("--refresh") {
   var read: [UsageSnapshot] = []
   for provider in usageProviders(settings) where meters.contains(provider.meter) {
     if let wanted, provider.id != wanted { continue }
-    if provider.readsOnlyInApp || (blocked[provider.meter.rawValue] ?? 0) > now.timeIntervalSince1970 * 1000 {
+    if provider.usesLastReading(blockedUntil: blocked, now: now) {
       if let last = cached.first(where: { $0.meterId == provider.meter }) { read.append(last) }
       continue
     }

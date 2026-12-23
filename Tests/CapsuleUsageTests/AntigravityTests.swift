@@ -4,6 +4,9 @@ import Testing
 
 @testable import CapsuleUsage
 
+/// The version of a copy that is installed but does not answer.
+private let hung = "hung"
+
 /// A Mac with some copies of `agy`. Anything Google forbids other software
 /// from touching is recorded as a violation.
 private final class AgyHost: UsageHost, @unchecked Sendable {
@@ -13,6 +16,9 @@ private final class AgyHost: UsageHost, @unchecked Sendable {
   private(set) var runs: [String] = []
   private(set) var environments: [[String: String]] = []
   private(set) var violations: [String] = []
+  private var marks: [String: String] = [:]
+  /// How long a usage run takes, for reads that overlap.
+  var usageDelayMs: UInt64 = 0
 
   init(versions: [String: String], answer: CommandReport?) {
     self.versions = versions
@@ -25,6 +31,8 @@ private final class AgyHost: UsageHost, @unchecked Sendable {
   private func violate(_ what: String) { lock.withLock { violations.append(what) } }
 
   func environment(_ name: String) -> String? { nil }
+  func loadMark(_ name: String) async -> String? { lock.withLock { marks[name] } }
+  func saveMark(_ name: String, _ value: String) async { lock.withLock { marks[name] = value } }
   func readSecret(_ service: String) async -> String? {
     violate("keychain \(service)")
     return nil
@@ -44,11 +52,13 @@ private final class AgyHost: UsageHost, @unchecked Sendable {
   func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
     -> CommandReport?
   {
-    lock.withLock {
+    if arguments != ["--version"], usageDelayMs > 0 { try? await Task.sleep(nanoseconds: usageDelayMs * 1_000_000) }
+    return lock.withLock {
       guard let version = versions[path] else { return nil }
       runs.append(([path] + arguments).joined(separator: " "))
       environments.append(environment)
-      return arguments == ["--version"] ? CommandReport(status: 0, output: version + "\n") : answer
+      return arguments == ["--version"]
+        ? CommandReport(status: version == hung ? nil : 0, output: version + "\n") : answer
     }
   }
 }
@@ -133,6 +143,45 @@ struct AntigravityTests {
       }
     }
     #expect(host.usageRuns == 2)
+  }
+
+  /// Changing accounts or relaunching builds a new reader.
+  @Test func aNewReaderKeepsTheGap() async throws {
+    let host = AgyHost(versions: [appCLI: "1.5.31"], answer: report())
+    let first = try await AntigravityUsageProvider().fetchSnapshot(host, now: now)
+    let rebuilt = try await AntigravityUsageProvider().fetchSnapshot(host, now: now.addingTimeInterval(1))
+    #expect(rebuilt == first && host.usageRuns == 1)
+  }
+
+  @Test func overlappingReadsShareOneRun() async throws {
+    let host = AgyHost(versions: [appCLI: "1.5.31"], answer: report())
+    host.usageDelayMs = 100
+    let provider = AntigravityUsageProvider()
+    async let one = provider.fetchSnapshot(host, now: now)
+    async let two = provider.fetchSnapshot(host, now: now)
+    let readings = try await [one, two]
+    #expect(readings[0] == readings[1] && readings[0].status == .ok && host.usageRuns == 1)
+  }
+
+  /// A CLI that is there but does not answer is a failed read, which keeps the
+  /// last numbers, not a missing sign-in, which drops them.
+  @Test func anUnansweredVersionIsAFailedRead() async throws {
+    let host = AgyHost(versions: [appCLI: hung], answer: report())
+    await #expect(throws: UsageReadError.unreadable(.antigravity)) {
+      try await AntigravityUsageProvider().fetchSnapshot(host, now: now)
+    }
+    #expect(host.usageRuns == 0)
+    let both = AgyHost(versions: [appCLI: hung, "/opt/homebrew/bin/agy": "1.6.2"], answer: report())
+    #expect(try await AntigravityUsageProvider().fetchSnapshot(both, now: now).status == .ok)
+  }
+
+  /// What `capsule --refresh` goes by.
+  @Test func aOneOffCommandShowsTheLastReading() {
+    let blocked = ["codex": now.timeIntervalSince1970 * 1000 + 1]
+    #expect(AntigravityUsageProvider().usesLastReading(blockedUntil: [:], now: now))
+    #expect(CodexUsageProvider().usesLastReading(blockedUntil: blocked, now: now))
+    #expect(!CodexUsageProvider().usesLastReading(blockedUntil: blocked, now: now.addingTimeInterval(1)))
+    #expect(!OpenCodeGoUsageProvider().usesLastReading(blockedUntil: blocked, now: now))
   }
 
   @Test func signingInShowsAtTheNextRead() async throws {

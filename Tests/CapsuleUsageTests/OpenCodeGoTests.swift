@@ -66,6 +66,33 @@ struct OpenCodeGoTests {
     #expect(host.asked == ["go-key", "login"])
   }
 
+  /// A dead key ahead of a good login is not sent again at every poll.
+  @Test func aRefusedSignInRestsWhileAnotherWorks() async throws {
+    let host = OpenCodeHost()
+    host.saved = [key, live]
+    host.answers = ["login": usage]
+    let provider = OpenCodeGoUsageProvider()
+    for seconds in [0.0, 60, 299] {
+      let snapshot = try await provider.fetchSnapshot(host, now: now.addingTimeInterval(seconds - 300))
+      #expect(snapshot.status == .ok)
+    }
+    #expect(host.asked == ["go-key", "login", "login", "login"])
+    _ = try await provider.fetchSnapshot(host, now: now)
+    #expect(host.asked.suffix(2) == ["go-key", "login"])
+  }
+
+  @Test func whenNoneWorksTheNextReadTriesThemAll() async throws {
+    let host = OpenCodeHost()
+    host.saved = [key, live]
+    host.answers = ["login": usage]
+    let provider = OpenCodeGoUsageProvider()
+    _ = try await provider.fetchSnapshot(host, now: now)
+    host.answers = [:]
+    #expect(try await provider.fetchSnapshot(host, now: now).status == .unauthenticated)
+    host.answers = ["go-key": usage]
+    #expect(try await provider.fetchSnapshot(host, now: now).status == .ok)
+  }
+
   @Test func aLapsedLoginIsNeverSent() async throws {
     let host = OpenCodeHost()
     host.saved = [lapsed]

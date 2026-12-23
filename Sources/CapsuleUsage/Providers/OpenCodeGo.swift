@@ -62,6 +62,7 @@ func openCodeTokens(_ host: UsageHost, now: Date) async -> [String] {
 
 public struct OpenCodeGoUsageProvider: UsageProvider {
   public let id = ProviderId.opencodeGo
+  private let refusals = RefusedTokens()
   public init() {}
 
   public func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
@@ -70,15 +71,40 @@ public struct OpenCodeGoUsageProvider: UsageProvider {
     let chosen = await providerKey(host, .opencodeGo, env: UsageEndpoints.OpenCodeGo.keyEnv)
     let tokens: [String]
     if let chosen { tokens = [chosen] } else { tokens = await openCodeTokens(host, now: now) }
-    for token in tokens {
+    // A refused sign-in with a good one behind it would otherwise be sent
+    // again at every poll, since the read as a whole succeeds.
+    let resting = await refusals.resting(now: now)
+    var refused: [String] = []
+    for token in tokens where !resting.contains(token) {
       let response = try await host.send(
         HTTPRequest(url: UsageEndpoints.OpenCodeGo.usageURL, headers: usageHeaders(["Authorization": "Bearer \(token)"])))
       // Refused or not subscribed: another saved sign-in may still be good.
-      if response.status == 401 || response.status == 403 { continue }
+      if response.status == 401 || response.status == 403 {
+        refused.append(token)
+        continue
+      }
       if response.status == 429 { throw rateLimited(response, now: now) }
       guard response.ok else { throw UsageReadError.http(id, response.status) }
-      return mapOpenCodeGo(try decode(OpenCodeGoUsage.self, response, id), now: now)
+      let reading = mapOpenCodeGo(try decode(OpenCodeGoUsage.self, response, id), now: now)
+      await refusals.add(refused, now: now)
+      return reading
     }
+    // None is good: the poller waits, and the next read tries them all.
+    await refusals.clear()
     return unauthenticatedSnapshot(id, fetchedAt: now)
   }
+}
+
+/// Sign-ins refused while another worked, left alone as long as a signed-out
+/// provider is. Held in memory only.
+private actor RefusedTokens {
+  private var refusedAt: [String: Date] = [:]
+
+  func resting(now: Date) -> Set<String> {
+    refusedAt = refusedAt.filter { now.timeIntervalSince($0.value) * 1000 < PollerTuning.signedOutRetryMs }
+    return Set(refusedAt.keys)
+  }
+
+  func add(_ tokens: [String], now: Date) { for token in tokens { refusedAt[token] = now } }
+  func clear() { refusedAt = [:] }
 }

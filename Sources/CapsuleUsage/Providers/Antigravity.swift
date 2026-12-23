@@ -86,43 +86,65 @@ func antigravitySupportsUsage(_ output: String) -> Bool {
 /// private language server. No other source is tried when the CLI fails.
 public struct AntigravityUsageProvider: UsageProvider {
   public let id = ProviderId.antigravity
-  /// The gap between runs is kept in this process, so a one-off command line
+  /// Only the app keeps the note of the last run, so a one-off command line
   /// call shows the app's last reading instead of running the CLI again.
   public var readsOnlyInApp: Bool { true }
-  private let gate = AntigravityGate()
+  /// Signed out, the CLI is left alone as long as after any other run.
+  public var signedOutRetryMs: Double { UsageEndpoints.Antigravity.minimumGapSeconds * 1000 }
+  private let shared = SharedRead()
   public init() {}
 
   public func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
-    if let recent = await gate.recent(now: now) {
-      guard let reading = recent.reading else { throw UsageReadError.unreadable(id) }
+    try await shared.read { try await readOnce(host, now: now) }
+  }
+
+  /// One run per gap, whether or not it worked. The run is noted before it
+  /// starts and outlives a relaunch. A missing CLI or sign-in clears the note,
+  /// so asking again after signing in is answered at once.
+  private func readOnce(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
+    let mark = UsageEndpoints.Antigravity.lastRunMark
+    if let last = await host.loadMark(mark).flatMap(LastRun.init(text:)), last.holds(now) {
+      guard let reading = last.reading else { throw UsageReadError.unreadable(id) }
       return reading
     }
-    guard let program = await supportedCLI(host) else { return unauthenticatedSnapshot(id, fetchedAt: now) }
-    let rules = UsageEndpoints.Antigravity.self
-    let output = await host.runReport(
-      program, rules.usageArguments, environment: rules.environment, timeout: rules.usageTimeoutSeconds)
-    if let output, output.status != 0, needsSignIn(output) { return unauthenticatedSnapshot(id, fetchedAt: now) }
-    var reading: UsageSnapshot?
-    if let output, output.status == 0,
-      let report = try? JSONDecoder().decode(AntigravityReport.self, from: Data(output.output.utf8))
-    {
-      let mapped = mapAntigravity(report, now: now)
-      if mapped.status == .ok { reading = mapped }
-    }
-    await gate.ran(at: now, reading: reading)
-    guard let reading else { throw UsageReadError.unreadable(id) }
+    await host.saveMark(mark, LastRun(at: now, reading: nil).text)
+    let reading = try await runCLI(host, now: now)
+    await host.saveMark(mark, reading.status == .ok ? LastRun(at: now, reading: reading).text : "")
     return reading
   }
 
-  /// The first installed `agy` that is new enough.
-  private func supportedCLI(_ host: UsageHost) async -> String? {
+  private func runCLI(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
+    guard let program = try await supportedCLI(host) else { return unauthenticatedSnapshot(id, fetchedAt: now) }
     let rules = UsageEndpoints.Antigravity.self
+    guard
+      let output = await host.runReport(
+        program, rules.usageArguments, environment: rules.environment, timeout: rules.usageTimeoutSeconds),
+      let status = output.status
+    else { throw UsageReadError.unreadable(id) }
+    if status != 0, needsSignIn(output) { return unauthenticatedSnapshot(id, fetchedAt: now) }
+    guard status == 0,
+      let report = try? JSONDecoder().decode(AntigravityReport.self, from: Data(output.output.utf8))
+    else { throw UsageReadError.unreadable(id) }
+    let reading = mapAntigravity(report, now: now)
+    guard reading.status == .ok else { throw UsageReadError.unreadable(id) }
+    return reading
+  }
+
+  /// The first installed `agy` that is new enough, or nil when there is none.
+  /// Throws when one is installed but could not say its version: that is a
+  /// failed read, not a missing CLI.
+  private func supportedCLI(_ host: UsageHost) async throws -> String? {
+    let rules = UsageEndpoints.Antigravity.self
+    var unanswered = false
     for place in rules.cliPlaces {
       let path = place.inHome ? joinPath(host.homeDir, place.path) : "/" + place.path.joined(separator: "/")
-      let version = await host.runReport(
-        path, rules.versionArguments, environment: rules.environment, timeout: rules.versionTimeoutSeconds)
-      if let version, version.status == 0, antigravitySupportsUsage(version.output) { return path }
+      guard
+        let version = await host.runReport(
+          path, rules.versionArguments, environment: rules.environment, timeout: rules.versionTimeoutSeconds)
+      else { continue }
+      if version.status != 0 { unanswered = true } else if antigravitySupportsUsage(version.output) { return path }
     }
+    if unanswered { throw UsageReadError.unreadable(id) }
     return nil
   }
 
@@ -132,16 +154,38 @@ public struct AntigravityUsageProvider: UsageProvider {
   }
 }
 
-/// Keeps `agy` from running more than once in the gap, whether or not the last
-/// run worked. A missing CLI or sign-in is not held, so signing in shows at once.
-private actor AntigravityGate {
-  private var last: (at: Date, reading: UsageSnapshot?)?
+/// When the CLI last ran and what it said; no reading when it failed or never
+/// finished.
+private struct LastRun: Codable {
+  var at: Date
+  var reading: UsageSnapshot?
 
-  func recent(now: Date) -> (at: Date, reading: UsageSnapshot?)? {
-    guard let last, (0..<UsageEndpoints.Antigravity.minimumGapSeconds).contains(now.timeIntervalSince(last.at))
-    else { return nil }
-    return last
+  init(at: Date, reading: UsageSnapshot?) {
+    self.at = at
+    self.reading = reading
   }
 
-  func ran(at now: Date, reading: UsageSnapshot?) { last = (now, reading) }
+  init?(text: String) {
+    guard let saved = try? JSONDecoder().decode(LastRun.self, from: Data(text.utf8)) else { return nil }
+    self = saved
+  }
+
+  var text: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+
+  func holds(_ now: Date) -> Bool {
+    (0..<UsageEndpoints.Antigravity.minimumGapSeconds).contains(now.timeIntervalSince(at))
+  }
+}
+
+/// Gives a read that starts while another is running the same answer.
+private actor SharedRead {
+  private var running: Task<UsageSnapshot, Error>?
+
+  func read(_ body: @escaping @Sendable () async throws -> UsageSnapshot) async throws -> UsageSnapshot {
+    if let running { return try await running.value }
+    let task = Task { try await body() }
+    running = task
+    defer { running = nil }
+    return try await task.value
+  }
 }

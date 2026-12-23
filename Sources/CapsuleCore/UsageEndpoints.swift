@@ -139,10 +139,13 @@ extension UsageEndpoints {
     /// A reading must not make the CLI replace itself.
     public static let environment = ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"]
     public static let versionTimeoutSeconds = 5.0
-    public static let usageTimeoutSeconds = 60.0
+    /// Providers are read in turn, so this waits no longer than a request may.
+    public static let usageTimeoutSeconds = PollerTuning.responseTimeoutSeconds
     /// Google gives no interval for scripts; its windows are hours long, so
     /// this is plenty.
     public static let minimumGapSeconds = 600.0
+    /// The note of the last run, kept across launches.
+    public static let lastRunMark = "antigravity.lastRun"
     public static let signInMarkers = [
       "select login method", "not logged in", "not signed in", "unauthenticated", "authentication required",
       "please log in", "please sign in", "invalid_grant",

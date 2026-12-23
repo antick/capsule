@@ -56,7 +56,7 @@ public protocol UsageHost: Sendable {
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool
   /// Runs a tool's documented command and returns what it printed. It gets no
   /// input, an empty folder to run in, and no way to open a browser. Nil when
-  /// it could not start or ran past its time.
+  /// there is no such program, or none may be run.
   func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
     -> CommandReport?
   /// A small note a reader keeps across launches, never a credential.
@@ -74,6 +74,9 @@ public protocol UsageProvider: Sendable {
   /// Whether only the running app may read this, because it keeps a limit in
   /// memory that a one-off command could not.
   var readsOnlyInApp: Bool { get }
+  /// How long to leave it alone after it answered "not signed in", unless the
+  /// user asks for it by name.
+  var signedOutRetryMs: Double { get }
   /// The provider's current reading. Throws ``RateLimited`` when told to wait,
   /// and ``UsageReadError`` when the read failed some other way.
   func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot
@@ -82,11 +85,12 @@ public protocol UsageProvider: Sendable {
 /// How a command ended and what it printed. `errors` can name accounts or
 /// paths, so it is only ever searched, never shown or logged.
 public struct CommandReport: Sendable, Equatable {
-  public var status: Int
+  /// Nil when the program is there but did not start or finish in time.
+  public var status: Int?
   public var output: String
   public var errors: String
 
-  public init(status: Int, output: String, errors: String = "") {
+  public init(status: Int?, output: String = "", errors: String = "") {
     self.status = status
     self.output = output
     self.errors = errors
@@ -109,6 +113,13 @@ extension UsageHost {
 extension UsageProvider {
   public var meter: MeterId { MeterId(id) }
   public var readsOnlyInApp: Bool { false }
+  public var signedOutRetryMs: Double { PollerTuning.signedOutRetryMs }
+
+  /// Whether a one-off command shows the app's last reading instead of asking
+  /// again: only the app may read it, or it is still being backed off from.
+  public func usesLastReading(blockedUntil: [String: Double], now: Date) -> Bool {
+    readsOnlyInApp || (blockedUntil[meter.rawValue] ?? 0) > now.timeIntervalSince1970 * 1000
+  }
 }
 
 public enum UsageReadError: Error, Equatable {
