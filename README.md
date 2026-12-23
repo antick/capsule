@@ -111,14 +111,23 @@ credentials and readings never go there.
 | Codex | ✓ | ✓ | ✓ | ✓ | Codex's login; more accounts by folder |
 | Grok | ✓ | ✓ | ✓ | — | Grok CLI's login |
 | Cursor | ✓ | — | Spend | ✓ | Cursor's login |
-| Antigravity | ✓ | — | — | ✓ | The running app, or its saved login |
+| Antigravity | ✓ | — | — | ✓ | Google's `agy` CLI, 1.5.22 or newer, signed in |
 | Devin | ✓ | — | — | — | Devin's app login, or a pasted key |
 | OpenRouter | Balance, spend | — | — | — | Pasted API key |
 | DeepSeek | Balance | — | — | — | Pasted API key |
+| OpenCode Go | ✓ | — | — | — | OpenCode's login, or a pasted API key |
 
 Claude, Codex and Grok are on by default; switch the rest on in
 **Settings → Providers**. Keys you paste are kept in an owner-only file and
 never shown again. Spend is an estimate at list price, not a bill.
+
+[Antigravity's terms](https://antigravity.google/terms) forbid using its login
+inside other software and allow running its own CLI. So Capsule reads
+Antigravity only by running Google's documented
+[`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/), at
+most once every ten minutes. It never reads that login, calls Google's servers
+for it, or talks to the Antigravity app. `capsule --refresh` shows the app's
+last Antigravity reading.
 
 ## Command line
 

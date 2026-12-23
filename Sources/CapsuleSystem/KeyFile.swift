@@ -49,20 +49,3 @@ public final class KeyFile: @unchecked Sendable {
     if rename(temp.path, url.path) != 0 { try? manager.removeItem(at: temp) }
   }
 }
-
-/// Trusts a self-signed certificate on loopback only, where a local app's
-/// language server lives. Everything else gets the system's usual checks.
-final class LoopbackTrust: NSObject, URLSessionDelegate {
-  static let hosts: Set<String> = ["127.0.0.1", "localhost", "::1"]
-
-  func urlSession(
-    _ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
-    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-  ) {
-    let space = challenge.protectionSpace
-    guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust, Self.hosts.contains(space.host),
-      let trust = space.serverTrust
-    else { return completionHandler(.performDefaultHandling, nil) }
-    completionHandler(.useCredential, URLCredential(trust: trust))
-  }
-}

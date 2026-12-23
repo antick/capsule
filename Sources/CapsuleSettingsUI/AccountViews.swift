@@ -26,6 +26,9 @@ struct ProvidersPage: View {
       ForEach(ProviderId.allCases, id: \.self) { id in
         Section {
           row(id)
+          if let note = signInNote(id) {
+            Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
+          }
           ForEach(model.settings.accounts.filter { $0.provider == id }) { account in
             AccountRow(model: model, account: account)
           }
@@ -33,6 +36,12 @@ struct ProvidersPage: View {
       }
     }
     .onAppear { model.onScanAccounts() }
+  }
+
+  /// How to connect a switched-on provider that found no sign-in.
+  private func signInNote(_ id: ProviderId) -> String? {
+    let waiting = model.snapshots.contains { $0.meterId == MeterId(id) && $0.status == .unauthenticated }
+    return waiting && model.settings.enabledProviderIds.contains(id) ? Copy.signInNote(id) : nil
   }
 
   private func row(_ id: ProviderId) -> some View {

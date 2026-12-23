@@ -6,19 +6,14 @@ public struct HTTPRequest: Sendable, Equatable {
   public var url: String
   public var headers: [String: String]
   public var body: String?
-  /// Trust a self-signed certificate. Only ever honoured for loopback, where
-  /// a local app's own server lives.
-  public var loopbackSelfSigned: Bool
 
   public init(
-    method: String = "GET", url: String, headers: [String: String], body: String? = nil,
-    loopbackSelfSigned: Bool = false
+    method: String = "GET", url: String, headers: [String: String], body: String? = nil
   ) {
     self.method = method
     self.url = url
     self.headers = headers
     self.body = body
-    self.loopbackSelfSigned = loopbackSelfSigned
   }
 }
 
@@ -55,13 +50,15 @@ public protocol UsageHost: Sendable {
   /// The same, but nil when the store could not be read at all.
   func queryIfReadable(_ database: String, _ sql: String) async -> [[String]]?
   func storedKey(_ key: StoredKey) async -> String?
-  func processes() async -> [RunningProcess]
-  func listeningPorts(_ pid: Int) async -> [Int]
-  func readSecret(_ service: String, account: String) async -> String?
   func environment(_ name: String) -> String?
   /// Runs a program with no input and its output discarded. True when it
   /// exited cleanly within the time given.
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool
+  /// Runs a tool's documented command and returns what it printed. It gets no
+  /// input, an empty folder to run in, and no way to open a browser. Nil when
+  /// it could not start or ran past its time.
+  func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+    -> CommandReport?
   /// A small note a reader keeps across launches, never a credential.
   func loadMark(_ name: String) async -> String?
   func saveMark(_ name: String, _ value: String) async
@@ -74,19 +71,25 @@ public protocol UsageProvider: Sendable {
   /// The meter this reader fills: the provider's own sign-in unless it reads
   /// an added account.
   var meter: MeterId { get }
+  /// Whether only the running app may read this, because it keeps a limit in
+  /// memory that a one-off command could not.
+  var readsOnlyInApp: Bool { get }
   /// The provider's current reading. Throws ``RateLimited`` when told to wait,
   /// and ``UsageReadError`` when the read failed some other way.
   func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot
 }
 
-/// A running process: its id and its command line.
-public struct RunningProcess: Sendable, Equatable {
-  public var pid: Int
-  public var command: String
+/// How a command ended and what it printed. `errors` can name accounts or
+/// paths, so it is only ever searched, never shown or logged.
+public struct CommandReport: Sendable, Equatable {
+  public var status: Int
+  public var output: String
+  public var errors: String
 
-  public init(pid: Int, command: String) {
-    self.pid = pid
-    self.command = command
+  public init(status: Int, output: String, errors: String = "") {
+    self.status = status
+    self.output = output
+    self.errors = errors
   }
 }
 
@@ -94,12 +97,10 @@ extension UsageHost {
   public func queryIfReadable(_ database: String, _ sql: String) async -> [[String]]? { await query(database, sql) }
   /// A key the user saved in Settings.
   public func storedKey(_ key: StoredKey) async -> String? { nil }
-  public func processes() async -> [RunningProcess] { [] }
-  /// The TCP ports a process listens on, on loopback.
-  public func listeningPorts(_ pid: Int) async -> [Int] { [] }
-  /// A generic-password item by service and account.
-  public func readSecret(_ service: String, account: String) async -> String? { nil }
   public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool { false }
+  public func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+    -> CommandReport?
+  { nil }
   public func loadMark(_ name: String) async -> String? { nil }
   public func saveMark(_ name: String, _ value: String) async {}
   public var timeZone: TimeZone { .current }
@@ -107,6 +108,7 @@ extension UsageHost {
 
 extension UsageProvider {
   public var meter: MeterId { MeterId(id) }
+  public var readsOnlyInApp: Bool { false }
 }
 
 public enum UsageReadError: Error, Equatable {

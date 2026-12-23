@@ -1,4 +1,5 @@
 import CapsuleCore
+import CapsuleUsage
 import Foundation
 
 /// Runs one of the Mac's own tools and returns what it printed, or nil if it
@@ -67,36 +68,68 @@ func runCommand(_ path: String, _ arguments: [String], timeout: Double) async ->
   }
 }
 
-/// Every process with its command line, from `ps`.
-func runningProcesses() async -> [(pid: Int, command: String)] {
-  guard let text = await runTool(SystemTools.ps, ["-ax", "-o", "pid=,command="]) else { return [] }
-  return text.split(separator: "\n").compactMap { line in
-    let trimmed = line.drop { $0 == " " }
-    guard let space = trimmed.firstIndex(of: " "), let pid = Int(trimmed[..<space]) else { return nil }
-    return (pid, String(trimmed[trimmed.index(after: space)...]))
+/// Runs a tool's documented command and collects what it printed. The run gets
+/// an empty private folder, no input, and an `open` that does nothing ahead of
+/// the real one, so a signed-out tool cannot open a login page by itself.
+func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+  -> CommandReport?
+{
+  await withCheckedContinuation { continuation in
+    DispatchQueue.global(qos: .utility).async {
+      continuation.resume(returning: runReportNow(path, arguments, environment: environment, timeout: timeout))
+    }
   }
 }
 
-/// The loopback TCP ports a process listens on, from `lsof`.
-func listeningPorts(of pid: Int) async -> [Int] {
-  guard
-    let text = await runTool(SystemTools.lsof, ["-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-p", String(pid)])
-  else { return [] }
-  var ports: [Int] = []
-  for line in text.split(separator: "\n") {
-    guard let range = line.range(of: #"(127\.0\.0\.1|\[::1\]|localhost|\*):(\d+) \(LISTEN\)"#, options: .regularExpression)
-    else { continue }
-    let match = line[range]
-    if let colon = match.lastIndex(of: ":"), let port = Int(match[match.index(after: colon)...].prefix { $0.isNumber }),
-      !ports.contains(port)
-    {
-      ports.append(port)
-    }
+private func runReportNow(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double)
+  -> CommandReport?
+{
+  let files = FileManager.default
+  guard files.isExecutableFile(atPath: path) else { return nil }
+  let folder = files.temporaryDirectory.appendingPathComponent("capsule-\(UUID().uuidString)", isDirectory: true)
+  defer { try? files.removeItem(at: folder) }
+  let blocked = folder.appendingPathComponent("open")
+  // Written to files, not pipes: a helper left running cannot hold them open.
+  let output = folder.appendingPathComponent("output")
+  let errors = folder.appendingPathComponent("errors")
+  let owner: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+  guard (try? files.createDirectory(at: folder, withIntermediateDirectories: false, attributes: owner)) != nil,
+    files.createFile(atPath: blocked.path, contents: Data("#!/bin/sh\nexit 1\n".utf8), attributes: owner),
+    files.createFile(atPath: output.path, contents: nil), files.createFile(atPath: errors.path, contents: nil),
+    let outputHandle = try? FileHandle(forWritingTo: output), let errorHandle = try? FileHandle(forWritingTo: errors)
+  else { return nil }
+  defer {
+    try? outputHandle.close()
+    try? errorHandle.close()
   }
-  return ports
+  var variables = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+  variables["PATH"] = [folder.path, variables["PATH"] ?? SystemTools.defaultPath].joined(separator: ":")
+  variables["BROWSER"] = blocked.path
+  let process = Process()
+  process.executableURL = URL(fileURLWithPath: path)
+  process.arguments = arguments
+  process.environment = variables
+  process.currentDirectoryURL = folder
+  process.standardInput = FileHandle.nullDevice
+  process.standardOutput = outputHandle
+  process.standardError = errorHandle
+  let done = DispatchSemaphore(value: 0)
+  process.terminationHandler = { _ in done.signal() }
+  do { try process.run() } catch { return nil }
+  if done.wait(timeout: .now() + timeout) == .timedOut {
+    process.terminate()
+    if done.wait(timeout: .now() + SystemTools.stopGraceSeconds) == .timedOut { kill(process.processIdentifier, SIGKILL) }
+    return nil
+  }
+  guard let printed = try? Data(contentsOf: output) else { return nil }
+  let complaints = (try? Data(contentsOf: errors)) ?? Data()
+  return CommandReport(
+    status: Int(process.terminationStatus), output: String(decoding: printed, as: UTF8.self),
+    errors: String(decoding: complaints, as: UTF8.self))
 }
 
 public enum SystemTools {
-  public static let ps = "/bin/ps"
-  public static let lsof = "/usr/sbin/lsof"
+  public static let defaultPath = "/usr/bin:/bin:/usr/sbin:/sbin"
+  /// How long a stopped program has to leave before it is killed.
+  public static let stopGraceSeconds = 2.0
 }

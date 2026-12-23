@@ -8,8 +8,6 @@ public var userHome: String { FileManager.default.homeDirectoryForCurrentUser.pa
 /// The usage readers' view of this Mac.
 public struct MacUsageHost: UsageHost {
   private let session: URLSession
-  /// For a local app's own server on loopback, whose certificate is its own.
-  private let loopback: URLSession
   private let keys: KeyFile?
   /// Whether readers may run another program, such as the Grok CLI to renew
   /// its sign-in. The command-line tool turns this off: it starts afresh on
@@ -32,7 +30,6 @@ public struct MacUsageHost: UsageHost {
     configuration.timeoutIntervalForRequest = PollerTuning.requestTimeoutSeconds
     configuration.timeoutIntervalForResource = PollerTuning.responseTimeoutSeconds
     session = URLSession(configuration: configuration)
-    loopback = URLSession(configuration: configuration, delegate: LoopbackTrust(), delegateQueue: nil)
   }
 
   public var homeDir: String { userHome }
@@ -43,8 +40,7 @@ public struct MacUsageHost: UsageHost {
     outgoing.httpMethod = request.method
     for (name, value) in request.headers { outgoing.setValue(value, forHTTPHeaderField: name) }
     outgoing.httpBody = request.body.map { Data($0.utf8) }
-    let local = request.loopbackSelfSigned && LoopbackTrust.hosts.contains(url.host ?? "")
-    let (data, response) = try await (local ? loopback : session).data(for: outgoing)
+    let (data, response) = try await session.data(for: outgoing)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     let headers = Dictionary(
       http.allHeaderFields.compactMap { key, value in
@@ -61,16 +57,15 @@ public struct MacUsageHost: UsageHost {
   public func queryIfReadable(_ database: String, _ sql: String) async -> [[String]]? { sqliteQuery(database, sql) }
   public func environment(_ name: String) -> String? { ProcessInfo.processInfo.environment[name] }
   public func storedKey(_ key: StoredKey) async -> String? { keys?.value(key) }
-  public func processes() async -> [RunningProcess] {
-    await runningProcesses().map { RunningProcess(pid: $0.pid, command: $0.command) }
-  }
-  public func listeningPorts(_ pid: Int) async -> [Int] { await CapsuleSystem.listeningPorts(of: pid) }
-  public func readSecret(_ service: String, account: String) async -> String? {
-    await keychainPassword(service: service, account: account)
-  }
   public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool {
     guard runsCommands else { return false }
     return await CapsuleSystem.runCommand(path, arguments, timeout: timeout)
+  }
+  public func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+    -> CommandReport?
+  {
+    guard runsCommands else { return nil }
+    return await CapsuleSystem.runReport(path, arguments, environment: environment, timeout: timeout)
   }
   public func loadMark(_ name: String) async -> String? {
     marks?.load(StoreFiles.usageMarks, as: [String: String].self)?[name]
