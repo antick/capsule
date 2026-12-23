@@ -2,10 +2,18 @@
 
 All notable changes to Capsule are documented in this file.
 
-## Unreleased
+## 0.6.0
+
+### Added
+
+- OpenCode Go, off until switched on: its 5-hour, weekly and monthly limits from OpenCode's documented usage endpoint. Capsule uses the sign-in OpenCode keeps on this Mac, the active one first, and never renews it; an API key pasted in Settings is used instead when there is one.
+- Settings → Providers says what Antigravity or OpenCode Go still needs when it is switched on but not connected.
 
 ### Changed
 
+- Refresh all in the menu-bar panel asks signed-out providers again at once, even when a refresh is already running, at most every 15 seconds, so a new sign-in shows without waiting.
+- Antigravity is now read only by running Google's own CLI with its documented `agy usage --json` (1.5.22 or newer, signed in), at most once every ten minutes, counted across relaunches and account changes. While signed out of it, clicking the meter, Refresh all, or reopening Capsule checks again sooner. Google's terms forbid using Antigravity's login inside other software and allow running its CLI. Capsule no longer reads Antigravity's saved login, calls Google's quota service, or asks the running app's private server, and the code for all three is gone. The app alone is no longer enough: without the CLI the meter shows as not connected. `capsule --refresh` shows the app's last Antigravity reading.
+- Update the landing page's css-select to 7.0.0 through an override, which brings domutils 4.1.2, and its semver to 7.8.6. This fixes six domutils advisories (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj and GHSA-pvqx-4ghw-x6gp) and one in semver (GHSA-rfgr-cjwv-66j6). svgo 4.1.0 still requires css-select ^6, whose domutils has no fixed version. The built site is unchanged. Drop the override once svgo depends on css-select 7 or newer.
 - Pin the landing page's css-what to exactly 8.1.0 through an override in `apps/landing/pnpm-workspace.yaml`, fixing GHSA-9j36-46c5-8qff, GHSA-4x64-245j-54h4 and GHSA-2xp8-p559-r942. svgo 4.1.0, used by Astro 7.4.8 up to 7.5.1, still requires css-what ^7, so no parent upgrade reaches the fix. css-what 8 is ESM-only, so svgo's CommonJS build loads it through `require(esm)`, which needs Node 20.19 or newer; the repo pins Node 24.22.0. 8.1.0 also makes parsing and stringifying stricter: parse rejects unescaped `{`, `}`, `@` and `(` at the start of a name and accepts `xml:lang` style attribute names, and stringify escapes more characters. The built site is unchanged. Drop the override once svgo depends on css-what 8.1.0 or newer.
 
 ## 0.5.0

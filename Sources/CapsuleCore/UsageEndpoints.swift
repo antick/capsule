@@ -114,19 +114,59 @@ extension UsageEndpoints {
     public static let clientVersion = "1.108.2"
   }
 
+  /// Google's own CLI, run the way its docs give for scripts. Nothing of
+  /// Antigravity's sign-in or servers belongs here: see the provider.
+  /// Docs: antigravity.google/docs/cli/commands/usage
   public enum Antigravity {
-    /// The local language server's RPC, reached on loopback.
-    public static let servicePath = "/exa.language_server_pb.LanguageServerService/"
-    public static let quotaMethod = "RetrieveUserQuotaSummary"
-    public static let csrfHeader = "X-Codeium-Csrf-Token"
-    public static let processNames = ["language_server", "language_server_macos", "language_server_macos_arm"]
-    public static let processMarkers = ["antigravity"]
-    /// The saved Google login, written by Antigravity through the keychain tool.
-    public static let keychainService = "gemini"
-    public static let keychainAccount = "antigravity"
-    public static let keychainPrefix = "go-keyring-base64:"
-    public static let cloudURL = "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
-    public static let userAgent = "antigravity"
+    public struct CLIPlace: Sendable {
+      public let inHome: Bool
+      public let path: [String]
+    }
+    /// Where `agy` is installed: by Google's installer, by the Antigravity
+    /// app, and by Homebrew.
+    public static let cliPlaces = [
+      CLIPlace(inHome: true, path: [".local", "bin", "agy"]),
+      CLIPlace(inHome: true, path: [".gemini", "bin", "agy"]),
+      CLIPlace(inHome: false, path: ["opt", "homebrew", "bin", "agy"]),
+      CLIPlace(inHome: false, path: ["usr", "local", "bin", "agy"]),
+    ]
+    public static let versionArguments = ["--version"]
+    /// The first version with the usage command.
+    public static let minimumVersion = [1, 5, 22]
+    public static let usageArguments = ["usage", "--json"]
+    public static let usageCommand = "usage"
+    public static let successStatus = "SUCCESS"
+    /// A reading must not make the CLI replace itself.
+    public static let environment = ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"]
+    public static let versionTimeoutSeconds = 5.0
+    /// Providers are read in turn, so this waits no longer than a request may.
+    public static let usageTimeoutSeconds = PollerTuning.responseTimeoutSeconds
+    /// Google gives no interval for scripts; its windows are hours long, so
+    /// this is plenty.
+    public static let minimumGapSeconds = 600.0
+    /// The note of the last run, kept across launches.
+    public static let lastRunMark = "antigravity.lastRun"
+    public static let signInMarkers = [
+      "select login method", "not logged in", "not signed in", "unauthenticated", "authentication required",
+      "please log in", "please sign in", "invalid_grant",
+    ]
+  }
+
+  /// OpenCode's documented endpoint for showing Go's limits in other clients.
+  /// Docs: opencode.ai/docs/console/go
+  public enum OpenCodeGo {
+    public static let usageURL = "https://opencode.ai/inference/go/v1/usage"
+    public static let keyEnv = "OPENCODE_API_KEY"
+    public static let dataHomeEnv = "XDG_DATA_HOME"
+    public static let dataHome = [".local", "share"]
+    public static let databasePath = ["opencode", "opencode.db"]
+    public static let authPath = ["opencode", "auth.json"]
+    /// The sign-ins that can hold Go: its own key, then the OpenCode login.
+    public static let integrations = ["opencode-go", "opencode"]
+    public static let credentialSQL = """
+      SELECT value FROM credential WHERE integration_id IN ('opencode-go', 'opencode') \
+      ORDER BY COALESCE(active, 0) DESC, integration_id = 'opencode-go' DESC, time_updated DESC;
+      """
   }
 
   public enum ClaudeConsole {
@@ -142,7 +182,7 @@ extension UsageEndpoints {
 
 /// Keys the user pastes into Settings, kept in a file only they can read.
 public enum StoredKey: String, Sendable, CaseIterable {
-  case openrouter, deepseek, devin, claudeConsole = "claude-console"
+  case openrouter, deepseek, opencodeGo = "opencode-go", devin, claudeConsole = "claude-console"
 
   public static let fileName = "keys.json"
 }

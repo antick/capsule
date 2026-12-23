@@ -48,13 +48,14 @@ if has("--refresh") {
   let host = MacUsageHost(keys: KeyFile(directory: store.directory), runsCommands: false)
   let meters = settings.enabledMeters
   // A provider the app is backing off from is not asked again here: that
-  // would spend the same rate limit twice. Its last reading stands in.
+  // would spend the same rate limit twice. Its last reading stands in,
+  // as it does for a provider only the app may read.
   let blocked = store.load(StoreFiles.backoff, as: [String: Double].self) ?? [:]
   let cached = store.load(StoreFiles.snapshots, as: [UsageSnapshot].self) ?? []
   var read: [UsageSnapshot] = []
   for provider in usageProviders(settings) where meters.contains(provider.meter) {
     if let wanted, provider.id != wanted { continue }
-    if (blocked[provider.meter.rawValue] ?? 0) > now.timeIntervalSince1970 * 1000 {
+    if provider.usesLastReading(blockedUntil: blocked, now: now) {
       if let last = cached.first(where: { $0.meterId == provider.meter }) { read.append(last) }
       continue
     }

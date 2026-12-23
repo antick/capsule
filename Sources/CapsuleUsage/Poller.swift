@@ -38,6 +38,8 @@ public actor UsagePoller {
   private var refusals: [String: Int] = [:]
   /// When each provider last answered "not signed in".
   private var signedOutAt: [String: Double] = [:]
+  /// When the user last asked for every provider.
+  private var askedForAllAt: Double?
 
   public init(
     providers: [UsageProvider],
@@ -121,7 +123,7 @@ public actor UsagePoller {
     let now = nowMs
     // Signed out a moment ago: still signed out, most likely, and asking
     // again each poll spends the account's goodwill on a known answer.
-    if !asked, let previous, let since = signedOutAt[key], now - since < PollerTuning.signedOutRetryMs {
+    if !asked, let previous, let since = signedOutAt[key], now - since < provider.signedOutRetryMs {
       return previous
     }
     // Inside a penalty the answer is already known: show the dated numbers
@@ -163,6 +165,23 @@ public actor UsagePoller {
     let followUp = await task.value
     inFlight = nil
     if followUp { await refresh() }
+  }
+
+  /// The user asked for every provider: one that was signed out is asked again
+  /// too, since they may have just signed in. Presses close together do that once.
+  public func refreshAsked() async {
+    let now = nowMs
+    if askedForAllAt.map({ now - $0 >= PollerTuning.manualRefreshGapMs }) ?? true {
+      askedForAllAt = now
+      signedOutAt = [:]
+    }
+    await refresh()
+    // A refresh already running may have passed over a signed-out provider
+    // before this press. One asked since then has its time noted again.
+    for provider in providers where signedOutAt[provider.meter.rawValue] == nil {
+      guard snapshots.contains(where: { $0.meterId == provider.meter && $0.status == .unauthenticated }) else { continue }
+      await refreshProvider(provider.meter)
+    }
   }
 
   /// Returns whether a follow-up refresh is needed.

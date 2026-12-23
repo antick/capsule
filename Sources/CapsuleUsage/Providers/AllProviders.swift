@@ -13,5 +13,6 @@ public func usageProviders(_ settings: CapsuleSettings) -> [UsageProvider] {
   return [
     ClaudeUsageProvider(), CodexUsageProvider(), GrokUsageProvider(), CursorUsageProvider(),
     AntigravityUsageProvider(), DevinUsageProvider(), OpenRouterUsageProvider(), DeepSeekUsageProvider(),
+    OpenCodeGoUsageProvider(),
   ] + added
 }

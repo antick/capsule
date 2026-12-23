@@ -304,6 +304,7 @@ struct SignedOutTests {
   struct SignedOut: UsageProvider {
     let id = ProviderId.codex
     let reads: Counter
+    var signedOutRetryMs = PollerTuning.signedOutRetryMs
 
     func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
       await reads.bump()
@@ -325,6 +326,107 @@ struct SignedOutTests {
     func saveBackoff(_ until: [String: Double]) {}
     func loadSnapshots() -> [UsageSnapshot] { [] }
     func saveSnapshots(_ snapshots: [UsageSnapshot]) {}
+  }
+
+  /// Antigravity's CLI rests ten minutes between runs, signed out as well.
+  @Test func aProviderCanAskToBeLeftAloneLonger() async {
+    var settings = CapsuleSettings.defaults
+    settings.enabledProviderIds = [.codex]
+    let frozen = settings
+    let reads = Counter()
+    let clock = Clock()
+    let wait = AntigravityUsageProvider().signedOutRetryMs
+    let poller = UsagePoller(
+      providers: [SignedOut(reads: reads, signedOutRetryMs: wait)], host: Host(clock: clock),
+      settings: { frozen }, onChange: { _ in })
+    await poller.start()
+    clock.ms += 599_000
+    await poller.refresh()
+    #expect(await reads.value == 1)
+    clock.ms += 1_000
+    await poller.refresh()
+    #expect(await reads.value == 2)
+  }
+
+  /// Someone who just signed in presses Refresh all; pressing it over and over
+  /// does not re-ask each time, and a timed refresh still waits.
+  @Test func refreshAllAsksAgainAtOnce() async {
+    var settings = CapsuleSettings.defaults
+    settings.enabledProviderIds = [.codex]
+    let frozen = settings
+    let reads = Counter()
+    let clock = Clock()
+    let poller = UsagePoller(
+      providers: [SignedOut(reads: reads)], host: Host(clock: clock), settings: { frozen }, onChange: { _ in })
+    await poller.start()
+    clock.ms += 1_000
+    await poller.refresh()
+    #expect(await reads.value == 1)
+    await poller.refreshAsked()
+    #expect(await reads.value == 2)
+    clock.ms += PollerTuning.manualRefreshGapMs - 1
+    await poller.refreshAsked()
+    #expect(await reads.value == 2)
+    clock.ms += 1
+    await poller.refreshAsked()
+    #expect(await reads.value == 3)
+  }
+
+  /// Holds a read open until the test lets it go.
+  actor Gate {
+    private(set) var waiting = false
+    private var held: CheckedContinuation<Void, Never>?
+    private var closed = false
+    func close() { closed = true }
+    func pass() async {
+      guard closed else { return }
+      waiting = true
+      await withCheckedContinuation { held = $0 }
+    }
+    func open() {
+      closed = false
+      held?.resume()
+      held = nil
+    }
+  }
+
+  struct Slow: UsageProvider {
+    let id = ProviderId.grok
+    let gate: Gate
+
+    func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot {
+      await gate.pass()
+      return UsageSnapshot(
+        providerId: id, displayName: "Grok", iconId: id, primaryPercent: nil, buckets: [], status: .ok,
+        fetchedAt: isoString(now))
+    }
+  }
+
+  /// A timed refresh has already passed over the signed-out provider when the
+  /// user presses Refresh all; joining that refresh alone would not ask it.
+  @Test func refreshAllDuringARefreshStillAsksAgain() async throws {
+    var settings = CapsuleSettings.defaults
+    settings.enabledProviderIds = [.codex, .grok]
+    let frozen = settings
+    let reads = Counter()
+    let gate = Gate()
+    let clock = Clock()
+    let poller = UsagePoller(
+      providers: [SignedOut(reads: reads), Slow(gate: gate)], host: Host(clock: clock), settings: { frozen },
+      onChange: { _ in })
+    await poller.start()
+    clock.ms += 1_000
+    await gate.close()
+    let timed = Task { await poller.refresh() }
+    while await !gate.waiting { try await Task.sleep(nanoseconds: 1_000_000) }
+    #expect(await reads.value == 1)
+    let asked = Task { await poller.refreshAsked() }
+    try await Task.sleep(nanoseconds: 50_000_000)
+    await gate.open()
+    await timed.value
+    await asked.value
+    // Once, not twice: the answer that just came is not asked for again.
+    #expect(await reads.value == 2)
   }
 
   @Test func isAskedAgainOnlyEveryFewMinutesUnlessClicked() async {

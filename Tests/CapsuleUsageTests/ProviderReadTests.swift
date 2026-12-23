@@ -117,6 +117,7 @@ func provider(_ id: ProviderId) -> UsageProvider {
   case .devin: return DevinUsageProvider()
   case .openrouter: return OpenRouterUsageProvider()
   case .deepseek: return DeepSeekUsageProvider()
+  case .opencodeGo: return OpenCodeGoUsageProvider()
   }
 }
 

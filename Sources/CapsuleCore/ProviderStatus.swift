@@ -46,7 +46,7 @@ public enum StatusSource: Sendable, Equatable {
     case .codex: return .statuspage("https://status.openai.com")
     case .cursor: return .statuspage("https://status.cursor.com")
     case .antigravity: return .google(product: StatusTuning.googleProduct)
-    case .grok, .devin, .openrouter, .deepseek: return nil
+    case .grok, .devin, .openrouter, .deepseek, .opencodeGo: return nil
     }
   }
 }

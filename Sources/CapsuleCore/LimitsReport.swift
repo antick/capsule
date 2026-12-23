@@ -110,7 +110,7 @@ public enum CLICopy {
       (no options)      Print the readings Capsule last made, from its cache.
       --refresh         Read every switched-on provider now instead.
       --provider <id>   Only one provider: claude, codex, grok, cursor, antigravity,
-                        devin, openrouter, deepseek.
+                        devin, openrouter, deepseek, opencode-go.
       --pretty          Indent the JSON.
       --dev             Read Capsule Dev's data rather than Capsule's.
       --version         Print the version.

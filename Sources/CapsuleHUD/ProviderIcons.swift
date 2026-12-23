@@ -27,7 +27,7 @@ public enum ProviderIcons {
         IconShape(path: svgPath("M21 7.1 12 12v9.8l9-4.9Z"), opacity: 1, evenOdd: false),
       ]
     // Simple marks of Capsule's own for the providers added later, not the
-    // providers' logos: an arch rising, a D, a route, a notched disc.
+    // providers' logos: an arch rising, a D, a route, a notched disc, a prompt.
     case .antigravity: return [IconShape(path: svgPath("M12 2.5 22 21h-4.6L12 10.6 6.6 21H2Z"), opacity: 1, evenOdd: false)]
     case .devin:
       return [
@@ -39,6 +39,11 @@ public enum ProviderIcons {
         IconShape(path: svgPath("M2 16.2h20V21H2Z"), opacity: 0.7, evenOdd: false),
       ]
     case .deepseek: return [IconShape(path: svgPath("M12 3a9 9 0 1 0 9 9h-4.2A4.8 4.8 0 1 1 12 7.2Z"), opacity: 1, evenOdd: false)]
+    case .opencodeGo:
+      return [
+        IconShape(path: svgPath("M3 4 12.5 12 3 20v-5L6.6 12 3 9Z"), opacity: 1, evenOdd: false),
+        IconShape(path: svgPath("M12.5 16.4H21V20h-8.5Z"), opacity: 0.7, evenOdd: false),
+      ]
     }
   }
 

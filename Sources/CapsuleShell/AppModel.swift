@@ -111,6 +111,7 @@ public final class AppModel: MenuHandlers {
       switch key {
       case .openrouter: provider = .openrouter
       case .deepseek: provider = .deepseek
+      case .opencodeGo: provider = .opencodeGo
       case .devin: provider = .devin
       case .claudeConsole: provider = .claude
       }

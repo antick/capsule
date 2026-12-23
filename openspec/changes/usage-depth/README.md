@@ -25,7 +25,9 @@ Each item ships as its own commit, verified in the running dev app.
    models, requests, on-demand spend, spend per day.
 7. **Usage history charts.** Readings stored over time and drawn per window.
 8. **New providers.** Gemini (CLI login), Antigravity, Devin, OpenRouter,
-   DeepSeek.
+   DeepSeek, OpenCode Go. Antigravity is read only through Google's
+   documented `agy usage --json`: its terms forbid using its credentials in
+   other software.
 9. **API keys.** A place in Settings to paste a key for providers with no
    local login, kept in Capsule's own keychain item. Devin reads Chrome's
    session first and falls back to a pasted token.

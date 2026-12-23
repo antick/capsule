@@ -6,19 +6,14 @@ public struct HTTPRequest: Sendable, Equatable {
   public var url: String
   public var headers: [String: String]
   public var body: String?
-  /// Trust a self-signed certificate. Only ever honoured for loopback, where
-  /// a local app's own server lives.
-  public var loopbackSelfSigned: Bool
 
   public init(
-    method: String = "GET", url: String, headers: [String: String], body: String? = nil,
-    loopbackSelfSigned: Bool = false
+    method: String = "GET", url: String, headers: [String: String], body: String? = nil
   ) {
     self.method = method
     self.url = url
     self.headers = headers
     self.body = body
-    self.loopbackSelfSigned = loopbackSelfSigned
   }
 }
 
@@ -55,13 +50,15 @@ public protocol UsageHost: Sendable {
   /// The same, but nil when the store could not be read at all.
   func queryIfReadable(_ database: String, _ sql: String) async -> [[String]]?
   func storedKey(_ key: StoredKey) async -> String?
-  func processes() async -> [RunningProcess]
-  func listeningPorts(_ pid: Int) async -> [Int]
-  func readSecret(_ service: String, account: String) async -> String?
   func environment(_ name: String) -> String?
   /// Runs a program with no input and its output discarded. True when it
   /// exited cleanly within the time given.
   func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool
+  /// Runs a tool's documented command and returns what it printed. It gets no
+  /// input, an empty folder to run in, and no way to open a browser. Nil when
+  /// there is no such program, or none may be run.
+  func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+    -> CommandReport?
   /// A small note a reader keeps across launches, never a credential.
   func loadMark(_ name: String) async -> String?
   func saveMark(_ name: String, _ value: String) async
@@ -74,19 +71,29 @@ public protocol UsageProvider: Sendable {
   /// The meter this reader fills: the provider's own sign-in unless it reads
   /// an added account.
   var meter: MeterId { get }
+  /// Whether only the running app may read this: a one-off command may not run
+  /// other programs, and is not given the app's note of when it last did.
+  var readsOnlyInApp: Bool { get }
+  /// How long to leave it alone after it answered "not signed in", unless the
+  /// user asks for it by name.
+  var signedOutRetryMs: Double { get }
   /// The provider's current reading. Throws ``RateLimited`` when told to wait,
   /// and ``UsageReadError`` when the read failed some other way.
   func fetchSnapshot(_ host: UsageHost, now: Date) async throws -> UsageSnapshot
 }
 
-/// A running process: its id and its command line.
-public struct RunningProcess: Sendable, Equatable {
-  public var pid: Int
-  public var command: String
+/// How a command ended and what it printed. `errors` can name accounts or
+/// paths, so it is only ever searched, never shown or logged.
+public struct CommandReport: Sendable, Equatable {
+  /// Nil when the program is there but did not start or finish in time.
+  public var status: Int?
+  public var output: String
+  public var errors: String
 
-  public init(pid: Int, command: String) {
-    self.pid = pid
-    self.command = command
+  public init(status: Int?, output: String = "", errors: String = "") {
+    self.status = status
+    self.output = output
+    self.errors = errors
   }
 }
 
@@ -94,12 +101,10 @@ extension UsageHost {
   public func queryIfReadable(_ database: String, _ sql: String) async -> [[String]]? { await query(database, sql) }
   /// A key the user saved in Settings.
   public func storedKey(_ key: StoredKey) async -> String? { nil }
-  public func processes() async -> [RunningProcess] { [] }
-  /// The TCP ports a process listens on, on loopback.
-  public func listeningPorts(_ pid: Int) async -> [Int] { [] }
-  /// A generic-password item by service and account.
-  public func readSecret(_ service: String, account: String) async -> String? { nil }
   public func runCommand(_ path: String, _ arguments: [String], timeout: Double) async -> Bool { false }
+  public func runReport(_ path: String, _ arguments: [String], environment: [String: String], timeout: Double) async
+    -> CommandReport?
+  { nil }
   public func loadMark(_ name: String) async -> String? { nil }
   public func saveMark(_ name: String, _ value: String) async {}
   public var timeZone: TimeZone { .current }
@@ -107,6 +112,14 @@ extension UsageHost {
 
 extension UsageProvider {
   public var meter: MeterId { MeterId(id) }
+  public var readsOnlyInApp: Bool { false }
+  public var signedOutRetryMs: Double { PollerTuning.signedOutRetryMs }
+
+  /// Whether a one-off command shows the app's last reading instead of asking
+  /// again: only the app may read it, or it is still being backed off from.
+  public func usesLastReading(blockedUntil: [String: Double], now: Date) -> Bool {
+    readsOnlyInApp || (blockedUntil[meter.rawValue] ?? 0) > now.timeIntervalSince1970 * 1000
+  }
 }
 
 public enum UsageReadError: Error, Equatable {

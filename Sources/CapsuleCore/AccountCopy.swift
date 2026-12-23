@@ -32,6 +32,7 @@ extension Copy {
     switch key {
     case .openrouter: return "OpenRouter API key"
     case .deepseek: return "DeepSeek API key"
+    case .opencodeGo: return "OpenCode Go API key"
     case .devin: return "Devin (Windsurf) API key"
     case .claudeConsole: return "Claude Console session"
     }
@@ -41,9 +42,21 @@ extension Copy {
     switch key {
     case .openrouter: return "openrouter.ai → Keys. Shows balance, key limit and spend."
     case .deepseek: return "platform.deepseek.com → API keys. Shows the balance."
+    case .opencodeGo: return "Only needed when OpenCode isn't signed in on this Mac. opencode.ai → Console → API keys."
     case .devin: return "Only needed when Devin's app isn't signed in on this Mac."
     case .claudeConsole:
       return "The sessionKey cookie from platform.claude.com, for the API credit your Max plan includes each month."
+    }
+  }
+
+  /// What a switched-on provider that cannot be read is waiting for.
+  public static func signInNote(_ id: ProviderId) -> String? {
+    switch id {
+    case .antigravity:
+      return "Needs Google's Antigravity CLI, version 1.5.22 or newer. Run agy login in a terminal, then refresh."
+    case .opencodeGo:
+      return "Sign in to OpenCode with a Go subscription, or paste an API key under Accounts & keys."
+    default: return nil
     }
   }
 

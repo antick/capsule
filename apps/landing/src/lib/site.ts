@@ -85,10 +85,11 @@ export const providers = [
   { name: "Codex", reads: "Session, week, activity, tokens", signIn: "Codex's login" },
   { name: "Grok", reads: "Usage, activity, tokens", signIn: "Grok CLI's login" },
   { name: "Cursor", reads: "Usage and spend", signIn: "Cursor's login" },
-  { name: "Antigravity", reads: "Usage", signIn: "The running app, or its saved login" },
+  { name: "Antigravity", reads: "Usage", signIn: "Google's Antigravity CLI, signed in" },
   { name: "Devin", reads: "Usage", signIn: "Devin's app login, or a pasted key" },
   { name: "OpenRouter", reads: "Balance and spend", signIn: "A pasted API key" },
   { name: "DeepSeek", reads: "Balance", signIn: "A pasted API key" },
+  { name: "OpenCode Go", reads: "Usage", signIn: "OpenCode's login, or a pasted API key" },
 ];
 
 export const questions = [

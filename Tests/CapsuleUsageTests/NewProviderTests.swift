@@ -3,22 +3,11 @@ import CapsuleUsage
 import Foundation
 import Testing
 
-@Suite("Antigravity, Devin, OpenRouter, DeepSeek and the Claude API credit")
+@Suite("Devin, OpenRouter, DeepSeek and the Claude API credit")
 struct NewProviderTests {
   let now = Date(timeIntervalSince1970: 1_800_000_000)
   func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     try JSONDecoder().decode(type, from: Data(json.utf8))
-  }
-
-  @Test func antigravityGroupsBecomeWindows() throws {
-    let quota = try decode(
-      AntigravityQuota.self,
-      #"{"response":{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":0.75,"resetTime":"2027-01-15T10:00:00Z"},{"bucketId":"gemini-weekly","remaining":{"remainingFraction":0.4},"resetTime":"2027-01-20T00:00:00Z","window":"weekly"}]},{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-5h","resetTime":"2027-01-15T10:00:00Z"},{"bucketId":"3p-weekly","remainingFraction":1,"disabled":true}]}]}}"#
-    )
-    let snapshot = mapAntigravity(quota, now: now)
-    #expect(snapshot.buckets.map(\.label) == ["Gemini · 5-hour window", "Gemini · Weekly"])
-    #expect(snapshot.buckets.map(\.percentUsed) == [25, 60])
-    #expect(snapshot.primaryPercent == 60)
   }
 
   @Test func devinReportsWhatIsLeft() throws {

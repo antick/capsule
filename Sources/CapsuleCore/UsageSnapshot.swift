@@ -2,6 +2,7 @@ import Foundation
 
 public enum ProviderId: String, Sendable, Codable, CaseIterable {
   case claude, codex, grok, cursor, antigravity, devin, openrouter, deepseek
+  case opencodeGo = "opencode-go"
 }
 
 public enum UsageStatus: String, Sendable, Codable {
@@ -104,6 +105,7 @@ public enum ProviderLabels {
     .devin: "Devin",
     .openrouter: "OpenRouter",
     .deepseek: "DeepSeek",
+    .opencodeGo: "OpenCode Go",
   ]
 
   public static func label(_ id: ProviderId) -> String {

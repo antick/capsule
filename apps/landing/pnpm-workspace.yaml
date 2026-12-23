@@ -15,8 +15,11 @@ strictDepBuilds: true
 # No dependency may run install scripts. sharp ships prebuilt binaries.
 allowBuilds: {}
 # css-what 8.1.0 fixes GHSA-9j36-46c5-8qff, GHSA-4x64-245j-54h4 and
-# GHSA-2xp8-p559-r942. svgo 4.1.0 and css-select 6.0.0, pulled in by astro,
-# still ask for ^7.0.0. 8.0.0 only dropped CommonJS, which Node 24 loads
-# through require(esm). Remove this once svgo depends on 8.1.0 or newer.
+# GHSA-2xp8-p559-r942. domutils 4.1.0 and newer fix GHSA-42h4-gpjh-8xhf,
+# GHSA-67qx-9g9r-35qr and four more; css-select 7.0.0 is the first to take it.
+# svgo 4.1.0, pulled in by astro, still asks for css-what ^7 and css-select ^6.
+# All three only dropped CommonJS and old Node versions, and Node 24 loads them
+# through require(esm). Remove both once svgo depends on fixed versions.
 overrides:
+  css-select: 7.0.0
   css-what: 8.1.0
