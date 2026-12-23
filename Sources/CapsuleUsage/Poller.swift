@@ -176,6 +176,12 @@ public actor UsagePoller {
       signedOutAt = [:]
     }
     await refresh()
+    // A refresh already running may have passed over a signed-out provider
+    // before this press. One asked since then has its time noted again.
+    for provider in providers where signedOutAt[provider.meter.rawValue] == nil {
+      guard snapshots.contains(where: { $0.meterId == provider.meter && $0.status == .unauthenticated }) else { continue }
+      await refreshProvider(provider.meter)
+    }
   }
 
   /// Returns whether a follow-up refresh is needed.
