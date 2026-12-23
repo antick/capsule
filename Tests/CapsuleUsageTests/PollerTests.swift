@@ -348,6 +348,30 @@ struct SignedOutTests {
     #expect(await reads.value == 2)
   }
 
+  /// Someone who just signed in presses Refresh all; pressing it over and over
+  /// does not re-ask each time, and a timed refresh still waits.
+  @Test func refreshAllAsksAgainAtOnce() async {
+    var settings = CapsuleSettings.defaults
+    settings.enabledProviderIds = [.codex]
+    let frozen = settings
+    let reads = Counter()
+    let clock = Clock()
+    let poller = UsagePoller(
+      providers: [SignedOut(reads: reads)], host: Host(clock: clock), settings: { frozen }, onChange: { _ in })
+    await poller.start()
+    clock.ms += 1_000
+    await poller.refresh()
+    #expect(await reads.value == 1)
+    await poller.refreshAsked()
+    #expect(await reads.value == 2)
+    clock.ms += PollerTuning.manualRefreshGapMs - 1
+    await poller.refreshAsked()
+    #expect(await reads.value == 2)
+    clock.ms += 1
+    await poller.refreshAsked()
+    #expect(await reads.value == 3)
+  }
+
   @Test func isAskedAgainOnlyEveryFewMinutesUnlessClicked() async {
     var settings = CapsuleSettings.defaults
     settings.enabledProviderIds = [.codex]

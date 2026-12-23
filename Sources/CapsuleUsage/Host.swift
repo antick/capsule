@@ -71,8 +71,8 @@ public protocol UsageProvider: Sendable {
   /// The meter this reader fills: the provider's own sign-in unless it reads
   /// an added account.
   var meter: MeterId { get }
-  /// Whether only the running app may read this, because it keeps a limit in
-  /// memory that a one-off command could not.
+  /// Whether only the running app may read this: a one-off command may not run
+  /// other programs, and is not given the app's note of when it last did.
   var readsOnlyInApp: Bool { get }
   /// How long to leave it alone after it answered "not signed in", unless the
   /// user asks for it by name.

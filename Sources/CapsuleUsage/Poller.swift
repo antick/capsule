@@ -38,6 +38,8 @@ public actor UsagePoller {
   private var refusals: [String: Int] = [:]
   /// When each provider last answered "not signed in".
   private var signedOutAt: [String: Double] = [:]
+  /// When the user last asked for every provider.
+  private var askedForAllAt: Double?
 
   public init(
     providers: [UsageProvider],
@@ -163,6 +165,17 @@ public actor UsagePoller {
     let followUp = await task.value
     inFlight = nil
     if followUp { await refresh() }
+  }
+
+  /// The user asked for every provider: one that was signed out is asked again
+  /// too, since they may have just signed in. Presses close together do that once.
+  public func refreshAsked() async {
+    let now = nowMs
+    if askedForAllAt.map({ now - $0 >= PollerTuning.manualRefreshGapMs }) ?? true {
+      askedForAllAt = now
+      signedOutAt = [:]
+    }
+    await refresh()
   }
 
   /// Returns whether a follow-up refresh is needed.

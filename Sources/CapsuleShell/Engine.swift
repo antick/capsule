@@ -242,7 +242,7 @@ public final class Engine {
   /// The user asked for every provider to be read again.
   public func refreshAll() {
     let poller = poller
-    Task { await poller.refresh() }
+    Task { await poller.refreshAsked() }
   }
 
   private var lastAsked: [MeterId: Double] = [:]

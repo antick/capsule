@@ -126,8 +126,8 @@ inside other software and allow running its own CLI. So Capsule reads
 Antigravity only by running Google's documented
 [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/), at
 most once every ten minutes. While you are signed out of `agy`, clicking the
-meter or reopening Capsule checks again sooner. It never reads that login,
-calls Google's servers for it, or talks to the Antigravity app.
+meter, Refresh all, or reopening Capsule checks again sooner. It never reads
+that login, calls Google's servers for it, or talks to the Antigravity app.
 `capsule --refresh` shows the app's last Antigravity reading.
 
 ## Command line

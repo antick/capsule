@@ -157,12 +157,14 @@ public enum PollerTuning {
   public static let idleIntervalMs = 300_000.0
   /// A provider that answered "not signed in" is asked again this often, not
   /// every poll: a dead token re-sent each minute — and, for Codex, a refresh
-  /// posted with it — looks like abuse. Clicking its meter asks at once.
+  /// posted with it — looks like abuse. Clicking its meter or Refresh all asks
+  /// at once.
   public static let signedOutRetryMs = 300_000.0
   /// Waking, unlocking and the network returning often arrive together; they
   /// make one read between them, not three.
   public static let comeBackGapMs = 60_000.0
-  /// The quickest a click on the same meter reads its provider again.
+  /// The quickest a click on the same meter reads its provider again, or
+  /// Refresh all asks the signed-out ones again.
   public static let manualRefreshGapMs = 15_000.0
   /// How long a usage request may wait for an answer, and for the whole
   /// response. Providers answer in a second or two; reads go one after
