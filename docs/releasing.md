@@ -57,7 +57,9 @@ The bundled Apple intermediate certificate is public, not a secret.
 3. Run focused test targets sequentially with `taskpolicy -b swift test
    --filter <target>`, `scripts/test-scripts.sh`, and
    `python3 -m unittest discover -s scripts/release -p 'test_*.py'`.
-4. Commit, push main, and verify its Check workflow.
+4. Commit, push main, and verify its Check workflow. Changes only to Markdown,
+   `openspec/` or the landing page skip Check; then verify the newest commit
+   that ran it.
 5. Run `scripts/tag-release.sh`, then push the printed tag.
 
 The Release workflow checks the tag/version/main ancestry and increasing build,

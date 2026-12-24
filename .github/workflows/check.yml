@@ -1,13 +1,13 @@
 name: Check
 
-# Builds and tests the app. Changes only to the landing page skip it; the
-# Landing workflow covers those.
+# Builds and tests the app. Changes only to the landing page, Markdown files or
+# specs skip it: the Landing workflow covers the page, and no test reads the rest.
 on:
   push:
     branches: [main]
-    paths-ignore: ["apps/landing/**"]
+    paths-ignore: ["apps/landing/**", "**/*.md", "openspec/**"]
   pull_request:
-    paths-ignore: ["apps/landing/**"]
+    paths-ignore: ["apps/landing/**", "**/*.md", "openspec/**"]
 
 permissions: {}
 

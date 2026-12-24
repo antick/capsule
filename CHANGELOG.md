@@ -2,6 +2,12 @@
 
 All notable changes to Capsule are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- The Check workflow no longer builds and tests the app on a Mac when a change touches only Markdown files or `openspec/`.
+
 ## 0.6.0
 
 ### Added
