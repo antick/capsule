@@ -23,6 +23,15 @@ After every completed task that produces file changes, **create a git commit you
 - Do **not** `git push` unless the user explicitly asks.
 - If there is nothing to commit, say so. If the commit fails, report the error and the `git status` output.
 
+## Releases: see them through yourself
+
+Asking for a release authorises all of it. Do not come back for each step.
+
+- Push the tag once Check passes on `main`, then approve the `release` environment yourself with `gh`, on the first attempt and every retry of that version.
+- When a job is cancelled because GitHub had no macOS runner (no steps ran, "not acquired by Runner"), re-run it and approve it again until it runs.
+- Finish by checking the GitHub release files, the update feed and the Homebrew cask, then report.
+- Stop and report if a test, signing, notarization or publishing step really fails. Never move a published tag, skip a check, or approve a release the user did not ask for.
+
 ## Product
 
 Capsule is a native macOS always-on-top AI usage dock, in Swift and AppKit. Specs and the current change live under `openspec/`. Visual source of truth for the HUD: `openspec/changes/init-capsule-desktop/references/hud-reference.jpg`.
